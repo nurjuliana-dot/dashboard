@@ -1,1310 +1,1344 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  LayoutDashboard, 
-  BarChart3, 
-  Users, 
-  Settings, 
-  Bell, 
-  Search, 
-  TrendingUp, 
-  DollarSign, 
-  ArrowUpRight, 
-  ArrowDownRight, 
-  CheckCircle, 
-  Clock, 
-  Plus, 
-  ChevronRight, 
-  Filter, 
-  Download, 
-  Zap, 
-  Compass,
-  X,
-  CreditCard,
-  UserPlus,
-  Share2,
-  RefreshCw,
-  HelpCircle,
-  ShieldCheck,
-  AlertCircle
-} from 'lucide-react';
-
-const initialTransactions = [
-  { id: 'TX-9021', name: 'Acme Corp Subscription', category: 'SaaS Billing', date: 'Just now', amount: -1200.00, status: 'Completed', icon: 'credit-card' },
-  { id: 'TX-9020', name: 'Olivia Vance', category: 'Wire Transfer', date: '10 mins ago', amount: 4850.00, status: 'Completed', icon: 'user' },
-  { id: 'TX-9019', name: 'AWS Cloud Hosting', category: 'Infrastructure', date: '1 hour ago', amount: -640.25, status: 'Completed', icon: 'credit-card' },
-  { id: 'TX-9018', name: 'Stripe Payout', category: 'Merchant Sales', date: '3 hours ago', amount: 12450.00, status: 'Completed', icon: 'trending-up' },
-  { id: 'TX-9017', name: 'Figma Pro Team', category: 'Design Tools', date: 'Yesterday', amount: -150.00, status: 'Completed', icon: 'credit-card' },
-  { id: 'TX-9016', name: 'Marcus Sterling', category: 'Consulting Fee', date: 'Yesterday', amount: 1800.00, status: 'Completed', icon: 'user' },
-];
-
-const mockAnalyticsData = {
-  revenue: {
-    '7D': [4200, 5100, 4800, 6200, 5800, 7100, 8400],
-    '30D': [12000, 15000, 14200, 18400, 16900, 21000, 24500, 22000, 26000, 29000, 31200, 34500],
-    '12M': [140000, 155000, 168000, 185000, 172000, 198000, 215000, 240000, 265000, 298000, 310000, 345000]
-  },
-  labels: {
-    '7D': ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-    '30D': ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10', 'W11', 'W12'],
-    '12M': ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  },
-  conversionRate: {
-    '7D': [2.1, 2.4, 2.2, 2.8, 2.7, 3.1, 3.4],
-    '30D': [2.3, 2.5, 2.4, 2.6, 2.8, 2.7, 3.0, 3.1, 3.2, 3.4, 3.3, 3.6],
-    '12M': [1.9, 2.1, 2.2, 2.4, 2.3, 2.6, 2.7, 2.9, 3.0, 3.2, 3.4, 3.5]
-  }
-};
-
-export default function App() {
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'analytics' | 'customers' | 'settings'
-  const [transactions, setTransactions] = useState(initialTransactions);
-  const [liveUsers, setLiveUsers] = useState(1424);
-  const [selectedRange, setSelectedRange] = useState('7D'); // '7D' | '30D' | '12M'
-  const [metricSelector, setMetricSelector] = useState('revenue'); // 'revenue' | 'conversion'
-  const [searchQuery, setSearchQuery] = useState('');
-  const [notifications, setNotifications] = useState([
-    { id: 1, text: 'System load nominal. Multi-region DB synchronized.', time: '2m ago', unread: true },
-    { id: 2, text: 'High value deposit received ($12,450.00)', time: '3h ago', unread: true },
-    { id: 3, text: 'New seat added by Workspace Admin', time: '1d ago', unread: false }
-  ]);
-  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
-  const [hoveredDataPoint, setHoveredDataPoint] = useState(null);
-  const [toast, setToast] = useState(null);
-  
-  // Quick Action Modals
-  const [isSendMoneyOpen, setIsSendMoneyOpen] = useState(false);
-  const [isInviteOpen, setIsInviteOpen] = useState(false);
-  
-  // Form States
-  const [sendForm, setSendForm] = useState({ recipient: '', amount: '', category: 'Transfer' });
-  const [inviteForm, setInviteForm] = useState({ email: '', role: 'Collaborator' });
-
-  useEffect(() => {
-    // Memuatkan html2pdf.js daripada CDN secara dinamik
-    const script = document.createElement('script');
-    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
-    script.async = true;
-    document.body.appendChild(script);
-    return () => {
-      const existingScript = document.querySelector(`script[src="${script.src}"]`);
-      if (existingScript) document.body.removeChild(existingScript);
-    };
-  }, []);
-
-  useEffect(() => {
-    // Simulate real-time fluctuating numbers
-    const timer = setInterval(() => {
-      setLiveUsers(prev => {
-        const delta = Math.floor(Math.random() * 11) - 5; // -5 to +5
-        return Math.max(1200, prev + delta);
-      });
-    }, 4000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const triggerToast = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => {
-      setToast(null);
-    }, 4000);
-  };
-
-  const handleSavePDF = () => {
-    if (typeof window.html2pdf === 'undefined') {
-      triggerToast('Enjin PDF sedang dimuatkan. Membuka dialog cetakan sistem...', 'info');
-      window.print();
-      return;
-    }
-
-    triggerToast('Menyusun laporan resolusi tinggi... Sila tunggu sebentar.', 'success');
-
-    const element = document.getElementById('dashboard-content');
+<!DOCTYPE html>
+<html lang="ms" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aether.ai - Enterprise Core Dashboard</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
     
-    // Konfigurasi premium untuk PDF
-    const opt = {
-      margin:       [0.3, 0.3, 0.3, 0.3],
-      filename:     `Aether_Analytical_Report_${selectedRange}_${new Date().toISOString().split('T')[0]}.pdf`,
-      image:        { type: 'jpeg', quality: 0.98 },
-      html2canvas:  { 
-        scale: 2, 
-        useCORS: true, 
-        backgroundColor: '#020617', // Kekalkan estetik gelap premium
-        logging: false 
-      },
-      jsPDF:        { unit: 'in', format: 'letter', orientation: 'landscape' }
-    };
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    fontSize: {
+                        '2xs': '0.7rem',
+                        '3xs': '0.6rem',
+                    },
+                    animation: {
+                        'bounce-short': 'bounceShort 1s ease-in-out infinite',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
 
-    window.html2pdf()
-      .from(element)
-      .set(opt)
-      .save()
-      .then(() => {
-        triggerToast('Laporan PDF berjaya dijana dan dimuat turun!');
-      })
-      .catch((err) => {
-        console.error(err);
-        triggerToast('Gagal menjana PDF. Melancarkan dialog cetakan manual...', 'error');
-        window.print();
-      });
-  };
-
-  const handleSendMoney = (e) => {
-    e.preventDefault();
-    if (!sendForm.recipient || !sendForm.amount || parseFloat(sendForm.amount) <= 0) {
-      triggerToast('Please provide a valid recipient and positive amount.', 'error');
-      return;
-    }
-    
-    const newTx = {
-      id: `TX-${Math.floor(Math.random() * 9000) + 1000}`,
-      name: sendForm.recipient,
-      category: sendForm.category,
-      date: 'Just now',
-      amount: -parseFloat(sendForm.amount),
-      status: 'Completed',
-      icon: 'credit-card'
-    };
-
-    setTransactions([newTx, ...transactions]);
-    setIsSendMoneyOpen(false);
-    setSendForm({ recipient: '', amount: '', category: 'Transfer' });
-    triggerToast(`Successfully sent $${parseFloat(newTx.amount * -1).toLocaleString()} to ${newTx.name}!`);
-  };
-
-  const handleInvite = (e) => {
-    e.preventDefault();
-    if (!inviteForm.email || !inviteForm.email.includes('@')) {
-      triggerToast('Please provide a valid email address.', 'error');
-      return;
-    }
-
-    setIsInviteOpen(false);
-    setInviteForm({ email: '', role: 'Collaborator' });
-    triggerToast(`Invitation sent successfully to ${inviteForm.email}!`);
-  };
-
-  const markAllNotificationsRead = () => {
-    setNotifications(notifications.map(n => ({ ...n, unread: false })));
-    triggerToast('All notifications marked as read.');
-  };
-
-  // Get active chart data depending on range & metric selector
-  const chartData = metricSelector === 'revenue' 
-    ? mockAnalyticsData.revenue[selectedRange] 
-    : mockAnalyticsData.conversionRate[selectedRange];
-  
-  const chartLabels = mockAnalyticsData.labels[selectedRange];
-  const maxVal = Math.max(...chartData) * 1.1;
-  const minVal = Math.min(...chartData) * 0.9;
-
-  // Build SVG Points for beautiful cubic-bezier or polyline paths
-  const svgWidth = 800;
-  const svgHeight = 250;
-  const points = chartData.map((val, i) => {
-    const x = (i / (chartData.length - 1)) * (svgWidth - 60) + 30;
-    const y = svgHeight - ((val - minVal) / (maxVal - minVal)) * (svgHeight - 60) - 30;
-    return { x, y, val, label: chartLabels[i] };
-  });
-
-  const pathD = points.length > 0 
-    ? `M ${points[0].x} ${points[0].y} ` + points.slice(1).map(p => `L ${p.x} ${p.y}`).join(' ') 
-    : '';
-
-  // Gradient area path definition
-  const areaD = points.length > 0
-    ? `${pathD} L ${points[points.length - 1].x} ${svgHeight - 30} L ${points[0].x} ${svgHeight - 30} Z`
-    : '';
-
-  return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-indigo-500 selection:text-white overflow-x-hidden">
-      {/* Toast Alert System */}
-      {toast && (
-        <div className="fixed top-6 right-6 z-50 flex items-center gap-3 bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 shadow-2xl animate-bounce-short">
-          {toast.type === 'success' ? (
-            <div className="p-1 bg-emerald-500/20 text-emerald-400 rounded-lg">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-          ) : (
-            <div className="p-1 bg-rose-500/20 text-rose-400 rounded-lg">
-              <AlertCircle className="w-5 h-5" />
-            </div>
-          )}
-          <div>
-            <p className="text-xs text-slate-400">System Notification</p>
-            <p className="text-sm font-semibold text-slate-200">{toast.message}</p>
-          </div>
-        </div>
-      )}
-
-      {/* Header & Sidebar Wrapper */}
-      <div className="flex min-h-screen">
+    <style>
+        [x-cloak] { display: none !not; }
         
-        {}
-        {/* Left Navigation Sidebar */}
-        <aside className="w-64 border-r border-slate-900 bg-slate-950/80 backdrop-blur-md sticky top-0 h-screen flex flex-col justify-between p-6 z-30 hidden md:flex">
-          <div>
-            {/* Brand Logo */}
-            <div className="flex items-center gap-3 mb-10">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                <Zap className="w-5 h-5 text-white animate-pulse" />
-              </div>
-              <div>
-                <h1 className="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
-                  Aether.ai
-                </h1>
-                <p className="text-2xs uppercase tracking-widest text-indigo-400 font-bold">Enterprise Core</p>
-              </div>
+        /* Custom smooth scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #020617;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+
+        /* Keyframes */
+        @keyframes bounceShort {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-4px); }
+        }
+
+        /* Custom PDF non-break properties */
+        @media print {
+            body {
+                background: #020617 !important;
+                color: #f1f5f9 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+
+    <!-- html2pdf.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" async></script>
+    <!-- Alpine.js Core CDN -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans selection:bg-indigo-500 selection:text-white overflow-x-hidden min-h-screen" 
+      x-data="dashboardApp()" 
+      x-init="initApp()">
+
+    <!-- Toast Alert System -->
+    <div x-show="toast" 
+         x-transition:enter="transition ease-out duration-300"
+         x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:translate-x-4"
+         x-transition:enter-end="opacity-100 translate-y-0 sm:translate-x-0"
+         x-transition:leave="transition ease-in duration-200"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         class="fixed top-6 right-6 z-50 flex items-center gap-3 bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 shadow-2xl animate-bounce-short"
+         x-cloak>
+        <template x-if="toast && toast.type === 'success'">
+            <div class="p-1 bg-emerald-500/20 text-emerald-400 rounded-lg">
+                <!-- ShieldCheck Icon -->
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                </svg>
+            </div>
+        </template>
+        <template x-if="toast && toast.type !== 'success'">
+            <div class="p-1 bg-rose-500/20 text-rose-400 rounded-lg">
+                <!-- AlertCircle Icon -->
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+            </div>
+        </template>
+        <div>
+            <p class="text-xs text-slate-400">Notifikasi Sistem</p>
+            <p class="text-sm font-semibold text-slate-200" x-text="toast ? toast.message : ''"></p>
+        </div>
+    </div>
+
+    <!-- Header & Sidebar Wrapper -->
+    <div class="flex min-h-screen">
+        
+        <!-- Left Navigation Sidebar (Desktop) -->
+        <aside class="w-64 border-r border-slate-900 bg-slate-950/80 backdrop-blur-md sticky top-0 h-screen flex flex-col justify-between p-6 z-30 hidden md:flex no-print">
+            <div>
+                <!-- Brand Logo -->
+                <div class="flex items-center gap-3 mb-10">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                        <!-- Zap Icon -->
+                        <svg class="w-5 h-5 text-white animate-pulse" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
+                            Aether.ai
+                        </h1>
+                        <p class="text-2xs uppercase tracking-widest text-indigo-400 font-bold">Enterprise Core</p>
+                    </div>
+                </div>
+
+                <!-- Menu Items -->
+                <nav class="space-y-1.5">
+                    <button @click="activeTab = 'overview'"
+                            :class="activeTab === 'overview' ? 'bg-indigo-600/10 text-indigo-400 border-indigo-500/20 font-medium' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 border-transparent'"
+                            class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl border transition-all duration-300">
+                        <!-- LayoutDashboard Icon -->
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>
+                        </svg>
+                        <span class="text-sm">Overview</span>
+                    </button>
+                    
+                    <button @click="activeTab = 'analytics'"
+                            :class="activeTab === 'analytics' ? 'bg-indigo-600/10 text-indigo-400 border-indigo-500/20 font-medium' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 border-transparent'"
+                            class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl border transition-all duration-300">
+                        <!-- BarChart3 Icon -->
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/>
+                        </svg>
+                        <span class="text-sm">Analytics Hub</span>
+                        <span class="ml-auto bg-indigo-500/20 text-indigo-300 text-3xs font-extrabold px-1.5 py-0.5 rounded-full">LIVE</span>
+                    </button>
+
+                    <button @click="activeTab = 'customers'"
+                            :class="activeTab === 'customers' ? 'bg-indigo-600/10 text-indigo-400 border-indigo-500/20 font-medium' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 border-transparent'"
+                            class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl border transition-all duration-300">
+                        <!-- Users Icon -->
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zm14 10v-2a4 4 0 00-3-3.87m-4-12a4 4 0 010 7.75"/>
+                        </svg>
+                        <span class="text-sm">Customer Roster</span>
+                    </button>
+
+                    <button @click="activeTab = 'settings'"
+                            :class="activeTab === 'settings' ? 'bg-indigo-600/10 text-indigo-400 border-indigo-500/20 font-medium' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 border-transparent'"
+                            class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl border transition-all duration-300">
+                        <!-- Settings Icon -->
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                        <span class="text-sm">Settings</span>
+                    </button>
+                </nav>
             </div>
 
-            {/* Menu Items */}
-            <nav className="space-y-1.5">
-              <button 
-                onClick={() => setActiveTab('overview')}
-                className={`w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all duration-300 ${activeTab === 'overview' ? 'bg-indigo-600/10 text-indigo-400 border border-indigo-500/20 font-medium' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/50'}`}
-              >
-                <LayoutDashboard className="w-5 h-5" />
-                <span className="text-sm">Overview</span>
-              </button>
-              
-              <button 
-                onClick={() => setActiveTab('analytics')}
-                className={`w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all duration-300 ${activeTab === 'analytics' ? 'bg-indigo-600/10 text-indigo-400 border border-indigo-500/20 font-medium' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/50'}`}
-              >
-                <BarChart3 className="w-5 h-5" />
-                <span className="text-sm">Analytics Hub</span>
-                <span className="ml-auto bg-indigo-500/20 text-indigo-300 text-3xs font-extrabold px-1.5 py-0.5 rounded-full">LIVE</span>
-              </button>
-
-              <button 
-                onClick={() => setActiveTab('customers')}
-                className={`w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all duration-300 ${activeTab === 'customers' ? 'bg-indigo-600/10 text-indigo-400 border border-indigo-500/20 font-medium' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/50'}`}
-              >
-                <Users className="w-5 h-5" />
-                <span className="text-sm">Customer Roster</span>
-              </button>
-
-              <button 
-                onClick={() => setActiveTab('settings')}
-                className={`w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all duration-300 ${activeTab === 'settings' ? 'bg-indigo-600/10 text-indigo-400 border border-indigo-500/20 font-medium' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/50'}`}
-              >
-                <Settings className="w-5 h-5" />
-                <span className="text-sm">Settings</span>
-              </button>
-            </nav>
-          </div>
-
-          {/* System Environment Stats / Footprint */}
-          <div className="bg-slate-900/50 rounded-2xl p-4 border border-slate-900 relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-indigo-500/10 to-transparent rounded-full blur-xl group-hover:scale-125 transition-all duration-500" />
-            <div className="flex items-center gap-2.5 mb-2">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-              <span className="text-xs font-semibold text-slate-300">Region: Asia-1 (HKG)</span>
+            <!-- System Environment Stats -->
+            <div class="bg-slate-900/50 rounded-2xl p-4 border border-slate-900 relative overflow-hidden group">
+                <div class="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-indigo-500/10 to-transparent rounded-full blur-xl group-hover:scale-125 transition-all duration-500"></div>
+                <div class="flex items-center gap-2.5 mb-2">
+                    <span class="relative flex h-2 w-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    <span class="text-xs font-semibold text-slate-300">Region: Asia-1 (HKG)</span>
+                </div>
+                <p class="text-2xs text-slate-500 leading-relaxed mb-3">All analytical pathways are active. End-to-end encryption enforced.</p>
+                <div class="flex justify-between items-center text-3xs text-slate-400 pt-2 border-t border-slate-800/80">
+                    <span>Ping: 12ms</span>
+                    <span>Uptime: 99.99%</span>
+                </div>
             </div>
-            <p className="text-2xs text-slate-500 leading-relaxed mb-3">All analytical pathways are active. End-to-end encryption enforced.</p>
-            <div className="flex justify-between items-center text-3xs text-slate-400 pt-2 border-t border-slate-800/80">
-              <span>Ping: 12ms</span>
-              <span>Uptime: 99.99%</span>
-            </div>
-          </div>
         </aside>
 
-        {/* Main Content Area */}
-        <main className="flex-1 flex flex-col min-w-0">
-          
-          {}
-          {/* Top Sticky Glass Header */}
-          <header className="sticky top-0 z-20 border-b border-slate-900/80 bg-slate-950/70 backdrop-blur-xl px-6 py-4 flex items-center justify-between">
-            {/* Left side Search Bar */}
-            <div className="relative w-full max-w-md hidden sm:block">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input 
-                type="text" 
-                placeholder="Search metrics, analytics, and transaction archives..." 
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 bg-slate-900/60 border border-slate-800 rounded-xl text-sm placeholder-slate-500 text-slate-200 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/30 transition-all"
-              />
-              {searchQuery && (
-                <button 
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            {/* Mobile Brand Indicator */}
-            <div className="flex items-center gap-2 md:hidden">
-              <div className="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center">
-                <Zap className="w-4 h-4 text-white" />
-              </div>
-              <span className="font-bold text-md tracking-tight">Aether</span>
-            </div>
-
-            {/* Right side interaction actions */}
-            <div className="flex items-center gap-4">
-              
-              {/* Live counter pill */}
-              <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-indigo-500"></span>
-                </span>
-                <span className="text-slate-400">Live Active Users:</span>
-                <span className="font-semibold text-indigo-400 transition-all duration-300 font-mono">{liveUsers.toLocaleString()}</span>
-              </div>
-
-              {/* Notification Center */}
-              <div className="relative">
-                <button 
-                  onClick={() => setIsNotificationOpen(!isNotificationOpen)}
-                  className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl text-slate-300 hover:text-white transition-all relative"
-                >
-                  <Bell className="w-5 h-5" />
-                  {notifications.some(n => n.unread) && (
-                    <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-indigo-500 rounded-full border border-slate-950" />
-                  )}
-                </button>
-
-                {isNotificationOpen && (
-                  <div className="absolute right-0 mt-3 w-80 bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl z-50 py-3 overflow-hidden">
-                    <div className="px-4 pb-2 border-b border-slate-800 flex justify-between items-center">
-                      <h4 className="font-semibold text-xs text-slate-300">Live Notifications</h4>
-                      <button 
-                        onClick={markAllNotificationsRead} 
-                        className="text-2xs text-indigo-400 hover:text-indigo-300"
-                      >
-                        Mark read
-                      </button>
-                    </div>
-                    <div className="max-h-60 overflow-y-auto">
-                      {notifications.map(notif => (
-                        <div key={notif.id} className={`px-4 py-3 border-b border-slate-800/50 hover:bg-slate-800/40 transition-colors ${notif.unread ? 'bg-indigo-600/5' : ''}`}>
-                          <div className="flex justify-between items-start gap-2">
-                            <p className="text-xs text-slate-200">{notif.text}</p>
-                            <span className="text-3xs text-slate-500 whitespace-nowrap">{notif.time}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="px-4 pt-2 text-center">
-                      <p className="text-2xs text-slate-500">System core healthy</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* User Avatar & Context Pill */}
-              <div className="flex items-center gap-3 pl-3 border-l border-slate-800">
-                <div className="text-right hidden sm:block">
-                  <p className="text-xs font-semibold text-slate-200">Gabriel Mercer</p>
-                  <p className="text-3xs text-slate-500">Senior UI/UX Director</p>
-                </div>
-                <div className="w-9 h-9 rounded-xl bg-slate-800 border border-indigo-500/30 flex items-center justify-center font-bold text-xs text-indigo-400 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-500/20 to-transparent">
-                  GM
-                </div>
-              </div>
-            </div>
-          </header>
-
-          {/* Mobile Bottom Navigation Bar */}
-          <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-950/90 border-t border-slate-900 backdrop-blur-lg z-40 flex justify-around py-3">
-            <button 
-              onClick={() => setActiveTab('overview')}
-              className={`flex flex-col items-center gap-1 ${activeTab === 'overview' ? 'text-indigo-400' : 'text-slate-400'}`}
-            >
-              <LayoutDashboard className="w-5 h-5" />
-              <span className="text-3xs">Overview</span>
-            </button>
-            <button 
-              onClick={() => setActiveTab('analytics')}
-              className={`flex flex-col items-center gap-1 ${activeTab === 'analytics' ? 'text-indigo-400' : 'text-slate-400'}`}
-            >
-              <BarChart3 className="w-5 h-5" />
-              <span className="text-3xs">Analytics</span>
-            </button>
-            <button 
-              onClick={() => setActiveTab('customers')}
-              className={`flex flex-col items-center gap-1 ${activeTab === 'customers' ? 'text-indigo-400' : 'text-slate-400'}`}
-            >
-              <Users className="w-5 h-5" />
-              <span className="text-3xs">Roster</span>
-            </button>
-            <button 
-              onClick={() => setActiveTab('settings')}
-              className={`flex flex-col items-center gap-1 ${activeTab === 'settings' ? 'text-indigo-400' : 'text-slate-400'}`}
-            >
-              <Settings className="w-5 h-5" />
-              <span className="text-3xs">Settings</span>
-            </button>
-          </nav>
-
-          {/* Main Display Controller */}
-          <div id="dashboard-content" className="flex-1 p-6 space-y-8 pb-24 md:pb-12 max-w-[1600px] w-full mx-auto">
+        <!-- Main Content Area -->
+        <main class="flex-1 flex flex-col min-w-0">
             
-            {activeTab === 'overview' && (
-              <div className="space-y-8 animate-fade-in">
-                {/* Hero / Overview Welcome Panel */}
-                <div className="bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 border border-slate-900 rounded-3xl p-6 sm:p-8 relative overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-2xl">
-                  {/* Glowing core effect */}
-                  <div className="absolute top-0 right-1/4 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-                  <div className="absolute -bottom-10 left-10 w-64 h-64 bg-purple-500/5 rounded-full blur-3xl pointer-events-none" />
-
-                  <div className="space-y-2 relative z-10">
-                    <span className="px-2.5 py-1 bg-indigo-500/10 text-indigo-400 text-3xs font-bold uppercase tracking-wider rounded-md border border-indigo-500/20">
-                      Performance Gateway Active
-                    </span>
-                    <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-300 bg-clip-text text-transparent">
-                      System Overview
-                    </h2>
-                    <p className="text-sm text-slate-400 max-w-xl">
-                      Welcome back, Gabriel. The current environment telemetry shows optimal conversion velocity and a <span className="text-indigo-400 font-semibold">+14.2%</span> revenue escalation over the target sprint window.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap gap-3 w-full md:w-auto relative z-10">
+            <!-- Top Sticky Glass Header -->
+            <header class="sticky top-0 z-20 border-b border-slate-900/80 bg-slate-950/70 backdrop-blur-xl px-6 py-4 flex items-center justify-between no-print">
+                <!-- Left side Search Bar -->
+                <div class="relative w-full max-w-md hidden sm:block">
+                    <!-- Search Icon -->
+                    <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <input 
+                        type="text" 
+                        placeholder="Search metrics, analytics, and transaction archives..." 
+                        x-model="searchQuery"
+                        class="w-full pl-10 pr-10 py-2 bg-slate-900/60 border border-slate-800 rounded-xl text-sm placeholder-slate-500 text-slate-200 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/30 transition-all"
+                    />
                     <button 
-                      onClick={() => setIsSendMoneyOpen(true)}
-                      className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 hover:shadow-lg hover:shadow-indigo-500/20 text-white font-medium text-sm rounded-xl transition-all"
-                    >
-                      <Plus className="w-4 h-4" />
-                      Dispatch Funds
+                        x-show="searchQuery !== ''" 
+                        @click="searchQuery = ''"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                        style="display: none;"
+                        x-cloak>
+                        <!-- Close Icon -->
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
                     </button>
-                    <button 
-                      onClick={() => setIsInviteOpen(true)}
-                      className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 text-sm font-medium rounded-xl transition-all"
-                    >
-                      <UserPlus className="w-4 h-4" />
-                      Invite Operator
-                    </button>
-                    <button 
-                      onClick={handleSavePDF}
-                      className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 hover:shadow-lg hover:shadow-emerald-500/20 text-white font-medium text-sm rounded-xl transition-all"
-                    >
-                      <Download className="w-4 h-4" />
-                      Save as PDF
-                    </button>
-                  </div>
                 </div>
 
-                {/* KPI Metrics Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                  {/* Card 1: Revenue */}
-                  <div className="bg-slate-900/40 border border-slate-900 hover:border-slate-800 rounded-2xl p-5 relative overflow-hidden group transition-all duration-300">
-                    <div className="flex justify-between items-start">
-                      <span className="text-2xs font-bold tracking-wider text-slate-500 uppercase">Gross Revenue</span>
-                      <div className="p-2 bg-indigo-500/10 text-indigo-400 rounded-xl">
-                        <DollarSign className="w-5 h-5" />
-                      </div>
+                <!-- Mobile Brand Indicator -->
+                <div class="flex items-center gap-2 md:hidden">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center">
+                        <!-- Zap Icon -->
+                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
                     </div>
-                    <div className="mt-4">
-                      <h3 className="text-2xl font-bold font-mono text-slate-100">$142,850.00</h3>
-                      <div className="flex items-center gap-1.5 mt-2 text-xs text-emerald-400">
-                        <ArrowUpRight className="w-4 h-4" />
-                        <span>+14.2%</span>
-                        <span className="text-slate-500 text-3xs ml-1">vs last sprint</span>
-                      </div>
-                    </div>
-                    {/* Visual miniature sparkline */}
-                    <div className="mt-4 pt-4 border-t border-slate-900">
-                      <svg viewBox="0 0 100 20" className="w-full h-8 stroke-indigo-500/40 fill-none stroke-2">
-                        <path d="M0,15 Q15,5 30,12 T60,5 T90,8" />
-                      </svg>
-                    </div>
-                  </div>
-
-                  {/* Card 2: Conversion Velocity */}
-                  <div className="bg-slate-900/40 border border-slate-900 hover:border-slate-800 rounded-2xl p-5 relative overflow-hidden group transition-all duration-300">
-                    <div className="flex justify-between items-start">
-                      <span className="text-2xs font-bold tracking-wider text-slate-500 uppercase">Conversion Velocity</span>
-                      <div className="p-2 bg-purple-500/10 text-purple-400 rounded-xl">
-                        <TrendingUp className="w-5 h-5" />
-                      </div>
-                    </div>
-                    <div className="mt-4">
-                      <h3 className="text-2xl font-bold font-mono text-slate-100">3.52%</h3>
-                      <div className="flex items-center gap-1.5 mt-2 text-xs text-emerald-400">
-                        <ArrowUpRight className="w-4 h-4" />
-                        <span>+0.8%</span>
-                        <span className="text-slate-500 text-3xs ml-1">vs target ceiling</span>
-                      </div>
-                    </div>
-                    {/* Sparkline */}
-                    <div className="mt-4 pt-4 border-t border-slate-900">
-                      <svg viewBox="0 0 100 20" className="w-full h-8 stroke-purple-500/40 fill-none stroke-2">
-                        <path d="M0,10 Q20,18 40,8 T80,5 T100,2" />
-                      </svg>
-                    </div>
-                  </div>
-
-                  {/* Card 3: Enterprise Seeding */}
-                  <div className="bg-slate-900/40 border border-slate-900 hover:border-slate-800 rounded-2xl p-5 relative overflow-hidden group transition-all duration-300">
-                    <div className="flex justify-between items-start">
-                      <span className="text-2xs font-bold tracking-wider text-slate-500 uppercase">Enterprise Seats</span>
-                      <div className="p-2 bg-pink-500/10 text-pink-400 rounded-xl">
-                        <Users className="w-5 h-5" />
-                      </div>
-                    </div>
-                    <div className="mt-4">
-                      <h3 className="text-2xl font-bold font-mono text-slate-100">92 / 120</h3>
-                      <div className="flex items-center gap-1.5 mt-2 text-xs text-slate-400">
-                        <Clock className="w-4 h-4 text-slate-500" />
-                        <span>76% utilization</span>
-                        <span className="text-slate-500 text-3xs ml-1">+4 pending</span>
-                      </div>
-                    </div>
-                    {/* Linear capacity bar */}
-                    <div className="mt-6 pt-2">
-                      <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                        <div className="h-full w-[76%] bg-gradient-to-r from-pink-500 to-indigo-500 rounded-full" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 4: Platform Security */}
-                  <div className="bg-slate-900/40 border border-slate-900 hover:border-slate-800 rounded-2xl p-5 relative overflow-hidden group transition-all duration-300">
-                    <div className="flex justify-between items-start">
-                      <span className="text-2xs font-bold tracking-wider text-slate-500 uppercase">Gateway Health</span>
-                      <div className="p-2 bg-emerald-500/10 text-emerald-400 rounded-xl">
-                        <ShieldCheck className="w-5 h-5" />
-                      </div>
-                    </div>
-                    <div className="mt-4">
-                      <h3 className="text-2xl font-bold font-mono text-slate-100">99.98%</h3>
-                      <div className="flex items-center gap-1.5 mt-2 text-xs text-emerald-400">
-                        <CheckCircle className="w-4 h-4" />
-                        <span>All systems healthy</span>
-                      </div>
-                    </div>
-                    {/* Tiny nodes layout */}
-                    <div className="mt-5 flex items-center gap-1.5 pt-3">
-                      {[1, 2, 3, 4, 5, 6].map(node => (
-                        <div key={node} className="w-3.5 h-1.5 bg-emerald-500/80 rounded-full animate-pulse" />
-                      ))}
-                      <span className="text-3xs text-slate-500 ml-auto font-mono">100% Core</span>
-                    </div>
-                  </div>
+                    <span class="font-bold text-md tracking-tight">Aether</span>
                 </div>
 
-                {/* Split Layout: Interactive Custom Chart & Quick Actions */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  
-                  {/* Area Preview of Primary Flow */}
-                  <div className="lg:col-span-2 bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-4">
-                    <div className="flex justify-between items-center flex-wrap gap-2">
-                      <div>
-                        <h4 className="text-base font-semibold text-slate-200">System Liquidity Preview</h4>
-                        <p className="text-xs text-slate-500">Realtime aggregate calculations across physical channels</p>
-                      </div>
-                      <button 
-                        onClick={() => setActiveTab('analytics')}
-                        className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition-all"
-                      >
-                        Deep Analytics Portal
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
+                <!-- Right side interaction actions -->
+                <div class="flex items-center gap-4">
+                    
+                    <!-- Live counter pill -->
+                    <div class="hidden lg:flex items-center gap-2 px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs">
+                        <span class="relative flex h-1.5 w-1.5">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-1.5 w-1.5 bg-indigo-500"></span>
+                        </span>
+                        <span class="text-slate-400">Live Active Users:</span>
+                        <span class="font-semibold text-indigo-400 font-mono" x-text="liveUsers.toLocaleString()">1,424</span>
                     </div>
 
-                    {/* Responsive custom interactive chart */}
-                    <div className="relative pt-4 bg-slate-950/40 border border-slate-900/50 rounded-xl p-4 overflow-hidden">
-                      <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} className="w-full h-auto overflow-visible">
-                        <defs>
-                          <linearGradient id="glowGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#6366f1" stopOpacity="0.3" />
-                            <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
-                          </linearGradient>
-                        </defs>
+                    <!-- Notification Center -->
+                    <div class="relative">
+                        <button 
+                            @click="isNotificationOpen = !isNotificationOpen"
+                            class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl text-slate-300 hover:text-white transition-all relative"
+                        >
+                            <!-- Bell Icon -->
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                            </svg>
+                            <span x-show="notifications.some(n => n.unread)" 
+                                  class="absolute top-1 right-1 w-2.5 h-2.5 bg-indigo-500 rounded-full border border-slate-950"
+                                  x-cloak></span>
+                        </button>
+
+                        <!-- Notification Dropdown -->
+                        <div x-show="isNotificationOpen" 
+                             @click.away="isNotificationOpen = false"
+                             class="absolute right-0 mt-3 w-80 bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl z-50 py-3 overflow-hidden"
+                             style="display: none;"
+                             x-cloak>
+                            <div class="px-4 pb-2 border-b border-slate-800 flex justify-between items-center">
+                                <h4 class="font-semibold text-xs text-slate-300">Live Notifications</h4>
+                                <button @click="markAllNotificationsRead()" class="text-2xs text-indigo-400 hover:text-indigo-300">
+                                    Mark read
+                                </button>
+                            </div>
+                            <div class="max-h-60 overflow-y-auto">
+                                <template x-for="notif in notifications" :key="notif.id">
+                                    <div :class="notif.unread ? 'bg-indigo-600/5' : ''" class="px-4 py-3 border-b border-slate-800/50 hover:bg-slate-800/40 transition-colors">
+                                        <div class="flex justify-between items-start gap-2">
+                                            <p class="text-xs text-slate-200" x-text="notif.text"></p>
+                                            <span class="text-3xs text-slate-500 whitespace-nowrap" x-text="notif.time"></span>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                            <div class="px-4 pt-2 text-center">
+                                <p class="text-2xs text-slate-500">System core healthy</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- User Avatar & Context Pill -->
+                    <div class="flex items-center gap-3 pl-3 border-l border-slate-800">
+                        <div class="text-right hidden sm:block">
+                          <p class="text-xs font-semibold text-slate-200">Gabriel Mercer</p>
+                          <p class="text-3xs text-slate-500">Senior UI/UX Director</p>
+                        </div>
+                        <div class="w-9 h-9 rounded-xl bg-slate-800 border border-indigo-500/30 flex items-center justify-center font-bold text-xs text-indigo-400 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-500/20 to-transparent">
+                          GM
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Mobile Bottom Navigation Bar -->
+            <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-slate-950/90 border-t border-slate-900 backdrop-blur-lg z-40 flex justify-around py-3 no-print">
+                <button @click="activeTab = 'overview'" :class="activeTab === 'overview' ? 'text-indigo-400' : 'text-slate-400'" class="flex flex-col items-center gap-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>
+                    </svg>
+                    <span class="text-3xs">Overview</span>
+                </button>
+                <button @click="activeTab = 'analytics'" :class="activeTab === 'analytics' ? 'text-indigo-400' : 'text-slate-400'" class="flex flex-col items-center gap-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/>
+                    </svg>
+                    <span class="text-3xs">Analytics</span>
+                </button>
+                <button @click="activeTab = 'customers'" :class="activeTab === 'customers' ? 'text-indigo-400' : 'text-slate-400'" class="flex flex-col items-center gap-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zm14 10v-2a4 4 0 00-3-3.87m-4-12a4 4 0 010 7.75"/>
+                    </svg>
+                    <span class="text-3xs">Roster</span>
+                </button>
+                <button @click="activeTab = 'settings'" :class="activeTab === 'settings' ? 'text-indigo-400' : 'text-slate-400'" class="flex flex-col items-center gap-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    <span class="text-3xs">Settings</span>
+                </button>
+            </nav>
+
+            <!-- Main Display Controller -->
+            <div id="dashboard-content" class="flex-1 p-6 space-y-8 pb-24 md:pb-12 max-w-[1600px] w-full mx-auto">
+                
+                <!-- Tab: Overview -->
+                <div x-show="activeTab === 'overview'" 
+                     x-transition:enter="transition ease-out duration-300"
+                     x-transition:enter-start="opacity-0 translate-y-4"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     class="space-y-8">
+                    
+                    <!-- Hero / Overview Welcome Panel -->
+                    <div class="bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 border border-slate-900 rounded-3xl p-6 sm:p-8 relative overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-2xl">
+                        <!-- Glowing core effect -->
+                        <div class="absolute top-0 right-1/4 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                        <div class="absolute -bottom-10 left-10 w-64 h-64 bg-purple-500/5 rounded-full blur-3xl pointer-events-none"></div>
+
+                        <div class="space-y-2 relative z-10">
+                            <span class="px-2.5 py-1 bg-indigo-500/10 text-indigo-400 text-3xs font-bold uppercase tracking-wider rounded-md border border-indigo-500/20">
+                                Performance Gateway Active
+                            </span>
+                            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-300 bg-clip-text text-transparent">
+                                Ringkasan Sistem
+                            </h2>
+                            <p class="text-sm text-slate-400 max-w-xl">
+                                Selamat kembali, Gabriel. Telemetri semasa menunjukkan penukaran kelajuan optimum dengan peningkatan hasil sebanyak <span class="text-indigo-400 font-semibold">+14.2%</span> berbanding sasaran asal.
+                            </p>
+                        </div>
+
+                        <div class="flex flex-wrap gap-3 w-full md:w-auto relative z-10 no-print">
+                            <button @click="isSendMoneyOpen = true"
+                                    class="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 hover:shadow-lg hover:shadow-indigo-500/20 text-white font-medium text-sm rounded-xl transition-all">
+                                <!-- Plus Icon -->
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                                </svg>
+                                Hantar Dana
+                            </button>
+                            <button @click="isInviteOpen = true"
+                                    class="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 text-sm font-medium rounded-xl transition-all">
+                                <!-- UserPlus Icon -->
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
+                                </svg>
+                                Jemput Operator
+                            </button>
+                            <button @click="handleSavePDF()"
+                                    class="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 hover:shadow-lg hover:shadow-emerald-500/20 text-white font-medium text-sm rounded-xl transition-all">
+                                <!-- Download Icon -->
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                                </svg>
+                                Save as PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- KPI Metrics Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <!-- Card 1: Revenue -->
+                        <div class="bg-slate-900/40 border border-slate-900 hover:border-slate-800 rounded-2xl p-5 relative overflow-hidden group transition-all duration-300">
+                            <div class="flex justify-between items-start">
+                                <span class="text-2xs font-bold tracking-wider text-slate-500 uppercase">Kadar Hasil Kasar</span>
+                                <div class="p-2 bg-indigo-500/10 text-indigo-400 rounded-xl">
+                                    <span class="text-lg font-bold">$</span>
+                                </div>
+                            </div>
+                            <div class="mt-4">
+                                <h3 class="text-2xl font-bold font-mono text-slate-100">$142,850.00</h3>
+                                <div class="flex items-center gap-1.5 mt-2 text-xs text-emerald-400">
+                                    <!-- ArrowUpRight Icon -->
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18"/>
+                                    </svg>
+                                    <span>+14.2%</span>
+                                    <span class="text-slate-500 text-3xs ml-1">vs sprint lalu</span>
+                                </div>
+                            </div>
+                            <div class="mt-4 pt-4 border-t border-slate-900">
+                                <svg viewBox="0 0 100 20" class="w-full h-8 stroke-indigo-500/40 fill-none stroke-2">
+                                    <path d="M0,15 Q15,5 30,12 T60,5 T90,8" />
+                                </svg>
+                            </div>
+                        </div>
+
+                        <!-- Card 2: Conversion Velocity -->
+                        <div class="bg-slate-900/40 border border-slate-900 hover:border-slate-800 rounded-2xl p-5 relative overflow-hidden group transition-all duration-300">
+                            <div class="flex justify-between items-start">
+                                <span class="text-2xs font-bold tracking-wider text-slate-500 uppercase">Kelajuan Penukaran</span>
+                                <div class="p-2 bg-purple-500/10 text-purple-400 rounded-xl">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                                    </svg>
+                                </div>
+                            </div>
+                            <div class="mt-4">
+                                <h3 class="text-2xl font-bold font-mono text-slate-100">3.52%</h3>
+                                <div class="flex items-center gap-1.5 mt-2 text-xs text-emerald-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18"/>
+                                    </svg>
+                                    <span>+0.8%</span>
+                                    <span class="text-slate-500 text-3xs ml-1">vs had sasaran</span>
+                                </div>
+                            </div>
+                            <div class="mt-4 pt-4 border-t border-slate-900">
+                                <svg viewBox="0 0 100 20" class="w-full h-8 stroke-purple-500/40 fill-none stroke-2">
+                                    <path d="M0,10 Q20,18 40,8 T80,5 T100,2" />
+                                </svg>
+                            </div>
+                        </div>
+
+                        <!-- Card 3: Enterprise Seeding -->
+                        <div class="bg-slate-900/40 border border-slate-900 hover:border-slate-800 rounded-2xl p-5 relative overflow-hidden group transition-all duration-300">
+                            <div class="flex justify-between items-start">
+                                <span class="text-2xs font-bold tracking-wider text-slate-500 uppercase">Slot Enterprise</span>
+                                <div class="p-2 bg-pink-500/10 text-pink-400 rounded-xl">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
+                                    </svg>
+                                </div>
+                            </div>
+                            <div class="mt-4">
+                                <h3 class="text-2xl font-bold font-mono text-slate-100">92 / 120</h3>
+                                <div class="flex items-center gap-1.5 mt-2 text-xs text-slate-400">
+                                    <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                    </svg>
+                                    <span>76% penggunaan</span>
+                                    <span class="text-slate-500 text-3xs ml-1">+4 menunggu</span>
+                                </div>
+                            </div>
+                            <div class="mt-6 pt-2">
+                                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                    <div class="h-full w-[76%] bg-gradient-to-r from-pink-500 to-indigo-500 rounded-full"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card 4: Platform Security -->
+                        <div class="bg-slate-900/40 border border-slate-900 hover:border-slate-800 rounded-2xl p-5 relative overflow-hidden group transition-all duration-300">
+                            <div class="flex justify-between items-start">
+                                <span class="text-2xs font-bold tracking-wider text-slate-500 uppercase">Kesihatan Gateway</span>
+                                <div class="p-2 bg-emerald-500/10 text-emerald-400 rounded-xl">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                                    </svg>
+                                </div>
+                            </div>
+                            <div class="mt-4">
+                                <h3 class="text-2xl font-bold font-mono text-slate-100">99.98%</h3>
+                                <div class="flex items-center gap-1.5 mt-2 text-xs text-emerald-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>
+                                    </svg>
+                                    <span>Semua sistem sihat</span>
+                                </div>
+                            </div>
+                            <div class="mt-5 flex items-center gap-1.5 pt-3">
+                                <div class="w-3.5 h-1.5 bg-emerald-500/80 rounded-full animate-pulse"></div>
+                                <div class="w-3.5 h-1.5 bg-emerald-500/80 rounded-full animate-pulse"></div>
+                                <div class="w-3.5 h-1.5 bg-emerald-500/80 rounded-full animate-pulse"></div>
+                                <div class="w-3.5 h-1.5 bg-emerald-500/80 rounded-full animate-pulse"></div>
+                                <div class="w-3.5 h-1.5 bg-emerald-500/80 rounded-full animate-pulse"></div>
+                                <div class="w-3.5 h-1.5 bg-emerald-500/80 rounded-full animate-pulse"></div>
+                                <span class="text-3xs text-slate-500 ml-auto font-mono">100% Core</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Split Layout: Interactive Custom Chart & Quick Actions -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                         
-                        {/* Horizontal grid lines */}
-                        {[0, 1, 2, 3, 4].map((grid, i) => {
-                          const yPos = 30 + (i * (svgHeight - 60) / 4);
-                          return (
-                            <line 
-                              key={grid} 
-                              x1="30" 
-                              y1={yPos} 
-                              x2={svgWidth - 30} 
-                              y2={yPos} 
-                              className="stroke-slate-900" 
-                              strokeWidth="1" 
-                            />
-                          );
-                        })}
+                        <!-- Area Preview of Primary Flow -->
+                        <div class="lg:col-span-2 bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-4">
+                            <div class="flex justify-between items-center flex-wrap gap-2">
+                                <div>
+                                    <h4 class="text-base font-semibold text-slate-200">Pratinjau Kecairan Sistem</h4>
+                                    <p class="text-xs text-slate-500">Pengiraan masa nyata seluruh saluran fizikal</p>
+                                </div>
+                                <button @click="activeTab = 'analytics'"
+                                        class="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition-all no-print">
+                                    Deep Analytics Portal
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                                    </svg>
+                                </button>
+                            </div>
 
-                        {/* Interactive Area Chart Path */}
-                        <path d={areaD} fill="url(#glowGrad)" />
-                        <path d={pathD} fill="none" className="stroke-indigo-500" strokeWidth="2.5" />
+                            <!-- Interactive Chart Area -->
+                            <div class="relative pt-4 bg-slate-950/40 border border-slate-900/50 rounded-xl p-4 overflow-hidden">
+                                <svg viewBox="0 0 800 250" class="w-full h-auto overflow-visible">
+                                    <defs>
+                                        <linearGradient id="glowGrad" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stopColor="#6366f1" stopOpacity="0.3" />
+                                            <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
+                                        </linearGradient>
+                                    </defs>
+                                    
+                                    <!-- Horizontal Grid Lines -->
+                                    <template x-for="i in [0, 1, 2, 3, 4]">
+                                        <line x1="30" :y1="30 + (i * 190 / 4)" x2="770" :y2="30 + (i * 190 / 4)" class="stroke-slate-900" stroke-width="1" />
+                                    </template>
 
-                        {/* Interactive Interactive Nodes */}
-                        {points.map((p, i) => (
-                          <g 
-                            key={i} 
-                            onMouseEnter={() => setHoveredDataPoint(p)}
-                            onMouseLeave={() => setHoveredDataPoint(null)}
-                            className="cursor-pointer group/node"
-                          >
-                            <circle 
-                              cx={p.x} 
-                              cy={p.y} 
-                              r="4" 
-                              className="fill-slate-950 stroke-indigo-400 stroke-2 group-hover/node:r-6 transition-all" 
-                            />
-                            <circle 
-                              cx={p.x} 
-                              cy={p.y} 
-                              r="12" 
-                              className="fill-transparent stroke-none" 
-                            />
-                          </g>
-                        ))}
-                      </svg>
+                                    <!-- Area Area & Path Curve -->
+                                    <path :d="areaD" fill="url(#glowGrad)" />
+                                    <path :d="pathD" fill="none" class="stroke-indigo-500" stroke-width="2.5" />
 
-                      {/* Tooltip implementation */}
-                      {hoveredDataPoint ? (
-                        <div 
-                          className="absolute bg-slate-900/95 border border-slate-800 rounded-xl p-3 shadow-xl pointer-events-none"
-                          style={{ 
-                            left: `${(hoveredDataPoint.x / svgWidth) * 90}%`, 
-                            top: `${(hoveredDataPoint.y / svgHeight) * 70}%` 
-                          }}
-                        >
-                          <p className="text-3xs text-slate-500 font-bold uppercase">{hoveredDataPoint.label}</p>
-                          <p className="text-xs font-extrabold text-indigo-400">
-                            {metricSelector === 'revenue' ? `$${hoveredDataPoint.val.toLocaleString()}` : `${hoveredDataPoint.val}%`}
-                          </p>
+                                    <!-- Interactive Nodes -->
+                                    <template x-for="(p, index) in chartPoints" :key="index">
+                                        <g @mouseenter="hoveredDataPoint = p" @mouseleave="hoveredDataPoint = null" class="cursor-pointer group/node">
+                                            <circle :cx="p.x" :cy="p.y" r="4" class="fill-slate-950 stroke-indigo-400 stroke-2 hover:r-6 transition-all" />
+                                            <circle :cx="p.x" :cy="p.y" r="12" class="fill-transparent stroke-none" />
+                                        </g>
+                                    </template>
+                                </svg>
+
+                                <!-- Tooltip implementation -->
+                                <div x-show="hoveredDataPoint" 
+                                     class="absolute bg-slate-900/95 border border-slate-800 rounded-xl p-3 shadow-xl pointer-events-none"
+                                     :style="hoveredDataPoint ? `left: ${Math.min(85, (hoveredDataPoint.x / 800) * 100)}%; top: ${(hoveredDataPoint.y / 250) * 80}%` : 'display: none;'"
+                                     x-cloak>
+                                    <p class="text-3xs text-slate-500 font-bold uppercase" x-text="hoveredDataPoint ? hoveredDataPoint.label : ''"></p>
+                                    <p class="text-xs font-extrabold text-indigo-400" x-text="hoveredDataPoint ? (metricSelector === 'revenue' ? `$${hoveredDataPoint.val.toLocaleString()}` : `${hoveredDataPoint.val}%`) : ''"></p>
+                                </div>
+                                <div x-show="!hoveredDataPoint" class="absolute top-4 right-4 bg-slate-900/60 px-2.5 py-1 rounded-md border border-slate-800 text-3xs text-slate-400">
+                                    Layangkan tetikus pada titik carta untuk data
+                                </div>
+                            </div>
                         </div>
-                      ) : (
-                        <div className="absolute top-4 right-4 bg-slate-900/60 px-2.5 py-1 rounded-md border border-slate-800 text-3xs text-slate-400">
-                          Hover points to probe data
-                        </div>
-                      )}
-                    </div>
-                  </div>
 
-                  {/* Right: Quick Ledger Controls */}
-                  <div className="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 flex flex-col justify-between space-y-6">
-                    <div>
-                      <h4 className="text-base font-semibold text-slate-200">Terminal Control</h4>
-                      <p className="text-xs text-slate-500">Fast action workflows for enterprise operators</p>
-                    </div>
+                        <!-- Right Sidebar: Terminal Control Quick Actions -->
+                        <div class="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 flex flex-col justify-between space-y-6 no-print">
+                            <div>
+                                <h4 class="text-base font-semibold text-slate-200">Terminal Control</h4>
+                                <p class="text-xs text-slate-500">Tindakan pintas berprestasi tinggi untuk operator</p>
+                            </div>
 
-                    <div className="space-y-3">
-                      <button 
-                        onClick={() => setIsSendMoneyOpen(true)}
-                        className="w-full flex items-center justify-between p-4 bg-slate-950/60 hover:bg-slate-950 border border-slate-900 hover:border-indigo-500/30 rounded-xl transition-all group"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="p-2.5 bg-indigo-500/10 text-indigo-400 rounded-xl group-hover:bg-indigo-600 group-hover:text-white transition-all">
-                            <CreditCard className="w-5 h-5" />
-                          </div>
-                          <div className="text-left">
-                            <p className="text-xs font-bold text-slate-200">Instant Wire Transfer</p>
-                            <p className="text-3xs text-slate-500">External node dispatching</p>
-                          </div>
-                        </div>
-                        <ChevronRight className="w-5 h-5 text-slate-600 group-hover:text-indigo-400 transition-colors" />
-                      </button>
+                            <div class="space-y-3">
+                                <button @click="isSendMoneyOpen = true"
+                                        class="w-full flex items-center justify-between p-4 bg-slate-950/60 hover:bg-slate-950 border border-slate-900 hover:border-indigo-500/30 rounded-xl transition-all group text-left">
+                                    <div class="flex items-center gap-3">
+                                        <div class="p-2.5 bg-indigo-500/10 text-indigo-400 rounded-xl group-hover:bg-indigo-600 group-hover:text-white transition-all">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+                                            </svg>
+                                        </div>
+                                        <div>
+                                            <p class="text-xs font-bold text-slate-200">Instant Wire Transfer</p>
+                                            <p class="text-3xs text-slate-500">Penghantaran dana ke nod luar</p>
+                                        </div>
+                                    </div>
+                                    <svg class="w-5 h-5 text-slate-600 group-hover:text-indigo-400 transition-colors" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                                    </svg>
+                                </button>
 
-                      <button 
-                        onClick={() => setIsInviteOpen(true)}
-                        className="w-full flex items-center justify-between p-4 bg-slate-950/60 hover:bg-slate-950 border border-slate-900 hover:border-purple-500/30 rounded-xl transition-all group"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="p-2.5 bg-purple-500/10 text-purple-400 rounded-xl group-hover:bg-purple-600 group-hover:text-white transition-all">
-                            <UserPlus className="w-5 h-5" />
-                          </div>
-                          <div className="text-left">
-                            <p className="text-xs font-bold text-slate-200">Invite Workspace Agent</p>
-                            <p className="text-3xs text-slate-500">Provide role clearances</p>
-                          </div>
-                        </div>
-                        <ChevronRight className="w-5 h-5 text-slate-600 group-hover:text-purple-400 transition-colors" />
-                      </button>
+                                <button @click="isInviteOpen = true"
+                                        class="w-full flex items-center justify-between p-4 bg-slate-950/60 hover:bg-slate-950 border border-slate-900 hover:border-purple-500/30 rounded-xl transition-all group text-left">
+                                    <div class="flex items-center gap-3">
+                                        <div class="p-2.5 bg-purple-500/10 text-purple-400 rounded-xl group-hover:bg-purple-600 group-hover:text-white transition-all">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
+                                            </svg>
+                                        </div>
+                                        <div>
+                                            <p class="text-xs font-bold text-slate-200">Invite Workspace Agent</p>
+                                            <p class="text-3xs text-slate-500">Sediakan pelepasan keselamatan</p>
+                                        </div>
+                                    </div>
+                                    <svg class="w-5 h-5 text-slate-600 group-hover:text-purple-400 transition-colors" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                                    </svg>
+                                </button>
 
-                      <button 
-                        onClick={handleSavePDF}
-                        className="w-full flex items-center justify-between p-4 bg-slate-950/60 hover:bg-slate-950 border border-slate-900 hover:border-pink-500/30 rounded-xl transition-all group"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="p-2.5 bg-pink-500/10 text-pink-400 rounded-xl group-hover:bg-pink-600 group-hover:text-white transition-all">
-                            <Download className="w-5 h-5" />
-                          </div>
-                          <div className="text-left">
-                            <p className="text-xs font-bold text-slate-200">Export Ledger Sheets (PDF)</p>
-                            <p className="text-3xs text-slate-500">Audit trail, CSV, PDF, XML</p>
-                          </div>
-                        </div>
-                        <ChevronRight className="w-5 h-5 text-slate-600 group-hover:text-pink-400 transition-colors" />
-                      </button>
-                    </div>
+                                <button @click="handleSavePDF()"
+                                        class="w-full flex items-center justify-between p-4 bg-slate-950/60 hover:bg-slate-950 border border-slate-900 hover:border-pink-500/30 rounded-xl transition-all group text-left">
+                                    <div class="flex items-center gap-3">
+                                        <div class="p-2.5 bg-pink-500/10 text-pink-400 rounded-xl group-hover:bg-pink-600 group-hover:text-white transition-all">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                                            </svg>
+                                        </div>
+                                        <div>
+                                            <p class="text-xs font-bold text-slate-200">Export Ledger Sheets (PDF)</p>
+                                            <p class="text-3xs text-slate-500">Jejak audit rasmi PDF & XML</p>
+                                        </div>
+                                    </div>
+                                    <svg class="w-5 h-5 text-slate-600 group-hover:text-pink-400 transition-colors" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                                    </svg>
+                                </button>
+                            </div>
 
-                    <div className="pt-4 border-t border-slate-900/80 flex items-center justify-between text-2xs text-slate-500">
-                      <span>Gateway Latency: 4ms</span>
-                      <span className="flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full inline-block" />
-                        Aether Secure Node
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Ledger Log Transactions Table */}
-                <div className="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-6">
-                  <div className="flex justify-between items-center flex-wrap gap-4">
-                    <div>
-                      <h4 className="text-base font-semibold text-slate-200">Real-Time Core Ledger</h4>
-                      <p className="text-xs text-slate-500">Recent workspace movements and micro-interactions</p>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
-                        <input 
-                          type="text" 
-                          placeholder="Filter ledger ledger..." 
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          className="pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-900 rounded-lg text-xs placeholder-slate-600 text-slate-300 focus:outline-none focus:border-indigo-500/50"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="border-b border-slate-900 text-3xs font-extrabold uppercase tracking-widest text-slate-500">
-                          <th className="py-3 px-4">Transaction ID</th>
-                          <th className="py-3 px-4">Origin / Recipient</th>
-                          <th className="py-3 px-4">Category</th>
-                          <th className="py-3 px-4">Timestamp</th>
-                          <th className="py-3 px-4 text-right">Magnitude</th>
-                          <th className="py-3 px-4 text-center">Protocol Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-900/45 text-sm">
-                        {transactions
-                          .filter(tx => tx.name.toLowerCase().includes(searchQuery.toLowerCase()) || tx.category.toLowerCase().includes(searchQuery.toLowerCase()))
-                          .map((tx) => (
-                            <tr key={tx.id} className="hover:bg-slate-900/20 group transition-colors">
-                              <td className="py-4 px-4 font-mono text-xs text-slate-400">{tx.id}</td>
-                              <td className="py-4 px-4 font-semibold text-slate-200">{tx.name}</td>
-                              <td className="py-4 px-4 text-xs text-slate-400">
-                                <span className="px-2 py-1 bg-slate-900 border border-slate-800 rounded-md">
-                                  {tx.category}
+                            <div class="pt-4 border-t border-slate-900/80 flex items-center justify-between text-2xs text-slate-500">
+                                <span>Gateway Latency: 4ms</span>
+                                <span class="flex items-center gap-1">
+                                    <span class="w-1.5 h-1.5 bg-indigo-500 rounded-full inline-block"></span>
+                                    Aether Secure Node
                                 </span>
-                              </td>
-                              <td className="py-4 px-4 text-xs text-slate-500">{tx.date}</td>
-                              <td className={`py-4 px-4 text-right font-semibold font-mono text-xs ${tx.amount > 0 ? 'text-emerald-400' : 'text-slate-200'}`}>
-                                {tx.amount > 0 ? '+' : ''}${tx.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </td>
-                              <td className="py-4 px-4 text-center">
-                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-3xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                  <span className="w-1 h-1 bg-emerald-400 rounded-full" />
-                                  {tx.status}
-                                </span>
-                              </td>
-                            </tr>
-                        ))}
-                        {transactions.length === 0 && (
-                          <tr>
-                            <td colSpan="6" className="py-8 text-center text-slate-500 text-xs">
-                              No matching transactions discovered. Try tweaking your active search filter.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'analytics' && (
-              <div className="space-y-8 animate-fade-in">
-                {/* Analytics Strategy Banner */}
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900/40 p-6 rounded-3xl border border-slate-900">
-                  <div>
-                    <h3 className="text-xl font-bold text-slate-100">Analytics Deep Dive Portal</h3>
-                    <p className="text-xs text-slate-400">Evaluate custom telemetry parameters and historical sprint lines</p>
-                  </div>
-
-                  {/* Range & Category Controllers */}
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex bg-slate-950 p-1.5 rounded-xl border border-slate-900">
-                      {(['revenue', 'conversion']).map((metric) => (
-                        <button
-                          key={metric}
-                          onClick={() => setMetricSelector(metric)}
-                          className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg capitalize transition-all ${metricSelector === metric ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-400 hover:text-slate-200'}`}
-                        >
-                          {metric === 'revenue' ? 'Revenue Flow' : 'Conversion Ratio'}
-                        </button>
-                      ))}
+                            </div>
+                        </div>
                     </div>
 
-                    <div className="flex bg-slate-950 p-1.5 rounded-xl border border-slate-900">
-                      {(['7D', '30D', '12M']).map((range) => (
-                        <button
-                          key={range}
-                          onClick={() => setSelectedRange(range)}
-                          className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${selectedRange === range ? 'bg-slate-900 text-indigo-400 border border-slate-800' : 'text-slate-500 hover:text-slate-300'}`}
-                        >
-                          {range}
-                        </button>
-                      ))}
+                    <!-- Ledger Log Transactions Table -->
+                    <div class="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-6">
+                        <div class="flex justify-between items-center flex-wrap gap-4">
+                            <div>
+                                <h4 class="text-base font-semibold text-slate-200">Real-Time Core Ledger</h4>
+                                <p class="text-xs text-slate-500">Log mutasi aktiviti mikro-interaksi semasa</p>
+                            </div>
+
+                            <div class="flex items-center gap-3 no-print">
+                                <div class="relative">
+                                    <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                    </svg>
+                                    <input 
+                                        type="text" 
+                                        placeholder="Cari lejar..." 
+                                        x-model="searchQuery"
+                                        class="pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-900 rounded-lg text-xs placeholder-slate-600 text-slate-300 focus:outline-none focus:border-indigo-500/50"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="border-b border-slate-900 text-3xs font-extrabold uppercase tracking-widest text-slate-500">
+                                        <th class="py-3 px-4">ID Transaksi</th>
+                                        <th class="py-3 px-4">Entiti / Penerima</th>
+                                        <th class="py-3 px-4">Kategori</th>
+                                        <th class="py-3 px-4">Masa</th>
+                                        <th class="py-3 px-4 text-right">Magnitude</th>
+                                        <th class="py-3 px-4 text-center">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-900/45 text-sm">
+                                    <template x-for="tx in filteredTransactions" :key="tx.id">
+                                        <tr class="hover:bg-slate-900/20 group transition-colors">
+                                            <td class="py-4 px-4 font-mono text-xs text-slate-400" x-text="tx.id"></td>
+                                            <td class="py-4 px-4 font-semibold text-slate-200" x-text="tx.name"></td>
+                                            <td class="py-4 px-4 text-xs text-slate-400">
+                                                <span class="px-2 py-1 bg-slate-900 border border-slate-800 rounded-md" x-text="tx.category"></span>
+                                            </td>
+                                            <td class="py-4 px-4 text-xs text-slate-500" x-text="tx.date"></td>
+                                            <td :class="tx.amount > 0 ? 'text-emerald-400' : 'text-slate-200'" class="py-4 px-4 text-right font-semibold font-mono text-xs">
+                                                <span x-text="tx.amount > 0 ? '+' : ''"></span>$<span x-text="Math.abs(tx.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })"></span>
+                                            </td>
+                                            <td class="py-4 px-4 text-center">
+                                                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-3xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                                    <span class="w-1 h-1 bg-emerald-400 rounded-full animate-pulse"></span>
+                                                    <span x-text="tx.status"></span>
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                    <tr x-show="filteredTransactions.length === 0" style="display: none;">
+                                        <td colSpan="6" class="py-8 text-center text-slate-500 text-xs">
+                                            Tiada transaksi dikesan. Sila tukar penapis carian anda.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
-                  </div>
                 </div>
 
-                {/* Primary Large Chart Card */}
-                <div className="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-6">
-                  <div className="flex justify-between items-center">
+                <!-- Tab: Analytics -->
+                <div x-show="activeTab === 'analytics'" 
+                     x-transition:enter="transition ease-out duration-300"
+                     x-transition:enter-start="opacity-0 translate-y-4"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     class="space-y-8"
+                     style="display: none;"
+                     x-cloak>
+                    
+                    <!-- Analytics Strategy Banner -->
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900/40 p-6 rounded-3xl border border-slate-900">
+                        <div>
+                            <h3 class="text-xl font-bold text-slate-100">Deep Analytics Hub</h3>
+                            <p class="text-xs text-slate-400">Analisis parameter telemetri dan trend aliran lejar utama</p>
+                        </div>
+
+                        <!-- Range & Category Controllers -->
+                        <div class="flex flex-wrap items-center gap-3 no-print">
+                            <div class="flex bg-slate-950 p-1.5 rounded-xl border border-slate-900">
+                                <button @click="metricSelector = 'revenue'"
+                                        :class="metricSelector === 'revenue' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-400 hover:text-slate-200'"
+                                        class="px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all">
+                                    Aliran Hasil
+                                </button>
+                                <button @click="metricSelector = 'conversion'"
+                                        :class="metricSelector === 'conversion' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-400 hover:text-slate-200'"
+                                        class="px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all">
+                                    Nisbah Penukaran
+                                </button>
+                            </div>
+
+                            <div class="flex bg-slate-950 p-1.5 rounded-xl border border-slate-900">
+                                <template x-for="range in ['7D', '30D', '12M']" :key="range">
+                                    <button @click="selectedRange = range"
+                                            :class="selectedRange === range ? 'bg-slate-900 text-indigo-400 border border-slate-800' : 'text-slate-500 hover:text-slate-300'"
+                                            class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-all"
+                                            x-text="range">
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Primary Large Chart Card -->
+                    <div class="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-6">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h4 class="text-base font-semibold text-slate-200">
+                                    Carta Analitik: <span class="text-indigo-400 capitalize" x-text="metricSelector"></span>
+                                </h4>
+                                <p class="text-xs text-slate-500">Memaparkan metrik aktif bagi tempoh <span x-text="selectedRange"></span></p>
+                            </div>
+                            
+                            <div class="flex items-center gap-4 text-xs">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-2.5 h-2.5 bg-indigo-500 rounded-full inline-block"></span>
+                                    <span class="text-slate-400">Arus Semasa</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-2.5 h-2.5 bg-indigo-400/20 rounded-full inline-block border border-indigo-500/30"></span>
+                                    <span class="text-slate-500">Ramalan Suku Tahun</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Big Chart Render -->
+                        <div class="relative pt-6 bg-slate-950/60 border border-slate-900 rounded-2xl p-6">
+                            <svg viewBox="0 0 800 250" class="w-full h-auto overflow-visible">
+                                <defs>
+                                    <linearGradient id="glowGradAnalytics" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor="#818cf8" stopOpacity="0.4" />
+                                        <stop offset="100%" stopColor="#818cf8" stopOpacity="0" />
+                                    </linearGradient>
+                                </defs>
+
+                                <!-- Grid lines with Y Values -->
+                                <template x-for="(val, index) in [0, 1, 2, 3, 4]" :key="index">
+                                    <g>
+                                        <line x1="30" :y1="30 + (val * 190 / 4)" x2="770" :y2="30 + (val * 190 / 4)" class="stroke-slate-900" stroke-width="1" />
+                                        <text x="12" :y="30 + (val * 190 / 4) + 4" class="fill-slate-600 text-[9px] font-mono" x-text="getYAxisLabel(index)"></text>
+                                    </g>
+                                </template>
+
+                                <!-- Area and path -->
+                                <path :d="areaD" fill="url(#glowGradAnalytics)" />
+                                <path :d="pathD" fill="none" class="stroke-indigo-400" stroke-width="3" stroke-linecap="round" />
+
+                                <!-- Vertical Dashed grid lines -->
+                                <template x-for="(p, index) in chartPoints" :key="index">
+                                    <g>
+                                        <line :x1="p.x" y1="30" :x2="p.x" y2="220" class="stroke-slate-900/50" stroke-dasharray="4 4" />
+                                        <text :x="p.x" y="240" text-anchor="middle" class="fill-slate-500 text-[10px] font-mono" x-text="p.label"></text>
+                                    </g>
+                                </template>
+
+                                <!-- Circle nodes -->
+                                <template x-for="(p, index) in chartPoints" :key="index">
+                                    <g @mouseenter="hoveredDataPoint = p" @mouseleave="hoveredDataPoint = null" class="cursor-pointer group/node">
+                                        <circle :cx="p.x" :cy="p.y" r="5" class="fill-slate-950 stroke-indigo-400 stroke-2 hover:r-7 transition-all" />
+                                        <circle :cx="p.x" :cy="p.y" r="16" class="fill-transparent stroke-none" />
+                                    </g>
+                                </template>
+                            </svg>
+
+                            <!-- Tooltip -->
+                            <div x-show="hoveredDataPoint" 
+                                 class="absolute bg-slate-900/95 border border-indigo-500/30 rounded-2xl p-4 shadow-2xl pointer-events-none"
+                                 :style="hoveredDataPoint ? `left: ${Math.min(85, (hoveredDataPoint.x / 800) * 100)}%; top: ${(hoveredDataPoint.y / 250) * 75}%` : 'display: none;'"
+                                 x-cloak>
+                                <p class="text-4xs text-slate-500 font-extrabold uppercase tracking-wider" x-text="hoveredDataPoint ? hoveredDataPoint.label : ''"></p>
+                                <p class="text-sm font-black text-white mt-1" x-text="hoveredDataPoint ? (metricSelector === 'revenue' ? `$${hoveredDataPoint.val.toLocaleString()}` : `${hoveredDataPoint.val}%`) : ''"></p>
+                                <p class="text-3xs text-emerald-400 flex items-center gap-0.5 mt-1">
+                                    <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full inline-block"></span>
+                                    Aliran disahkan
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Auxiliary Analytics Performance Grids -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        
+                        <!-- Integration Streams progress bars -->
+                        <div class="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-6">
+                            <div>
+                                <h4 class="text-sm font-semibold text-slate-200">Sistem Integrasi Aliran</h4>
+                                <p class="text-xs text-slate-500">Agihan aliran masuk platform</p>
+                            </div>
+
+                            <div class="space-y-4">
+                                <div class="space-y-2">
+                                    <div class="flex justify-between text-xs">
+                                        <span class="font-semibold text-slate-300">Stripe Inbound API</span>
+                                        <span class="font-mono text-slate-400">42% ($59,997.00)</span>
+                                    </div>
+                                    <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden">
+                                        <div class="h-full w-[42%] bg-indigo-500 rounded-full"></div>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-2">
+                                    <div class="flex justify-between text-xs">
+                                        <span class="font-semibold text-slate-300">Lejar Integrasi Aether</span>
+                                        <span class="font-mono text-slate-400">35% ($49,997.50)</span>
+                                    </div>
+                                    <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden">
+                                        <div class="h-full w-[35%] bg-purple-500 rounded-full"></div>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-2">
+                                    <div class="flex justify-between text-xs">
+                                        <span class="font-semibold text-slate-300">Nod Terminal Manual</span>
+                                        <span class="font-mono text-slate-400">15% ($21,427.50)</span>
+                                    </div>
+                                    <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden">
+                                        <div class="h-full w-[15%] bg-pink-500 rounded-full"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Operational logs -->
+                        <div class="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-4">
+                            <div>
+                                <h4 class="text-sm font-semibold text-slate-200">Operational Logs</h4>
+                                <p class="text-xs text-slate-500">Sistem pengesanan nod kerja semasa</p>
+                            </div>
+
+                            <div class="space-y-3.5 max-h-[220px] overflow-y-auto pr-1">
+                                <div class="flex gap-3 text-xs">
+                                    <span class="text-emerald-400 font-mono">[OKAY]</span>
+                                    <div>
+                                        <p class="text-slate-200">Replikasi pinggir Cloudfront selesai</p>
+                                        <span class="text-3xs text-slate-500">Baru tadi</span>
+                                    </div>
+                                </div>
+                                <div class="flex gap-3 text-xs">
+                                    <span class="text-emerald-400 font-mono">[OKAY]</span>
+                                    <div>
+                                        <p class="text-slate-200">Kluster DB Asia Timur aktif</p>
+                                        <span class="text-3xs text-slate-500">2 minit lalu</span>
+                                    </div>
+                                </div>
+                                <div class="flex gap-3 text-xs">
+                                    <span class="text-indigo-400 font-mono">[INFO]</span>
+                                    <div>
+                                        <p class="text-slate-200">Audit mingguan dicetuskan</p>
+                                        <span class="text-3xs text-slate-500">12 minit lalu</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- System Core Diagnostics grid -->
+                        <div class="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-4 flex flex-col justify-between">
+                            <div>
+                                <h4 class="text-sm font-semibold text-slate-200">Enjin Utama Aether</h4>
+                                <p class="text-xs text-slate-500">Penanda aras prestasi sistem sandbox</p>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="bg-slate-950 p-3 rounded-xl border border-slate-900 text-center">
+                                    <p class="text-2xs text-slate-500 uppercase font-bold">Prestasi API</p>
+                                    <p class="text-lg font-bold text-slate-200 mt-1 font-mono">99.98%</p>
+                                </div>
+                                <div class="bg-slate-950 p-3 rounded-xl border border-slate-900 text-center">
+                                    <p class="text-2xs text-slate-500 uppercase font-bold">Cold Boot</p>
+                                    <p class="text-lg font-bold text-slate-200 mt-1 font-mono">240ms</p>
+                                </div>
+                                <div class="bg-slate-950 p-3 rounded-xl border border-slate-900 text-center">
+                                    <p class="text-2xs text-slate-500 uppercase font-bold">Operasi DB</p>
+                                    <p class="text-lg font-bold text-slate-200 mt-1 font-mono">2.4m/s</p>
+                                </div>
+                                <div class="bg-slate-950 p-3 rounded-xl border border-slate-900 text-center">
+                                    <p class="text-2xs text-slate-500 uppercase font-bold">Enkripsi</p>
+                                    <p class="text-lg font-bold text-slate-200 mt-1 font-mono">AES-256</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Customers -->
+                <div x-show="activeTab === 'customers'" 
+                     x-transition:enter="transition ease-out duration-300"
+                     x-transition:enter-start="opacity-0 translate-y-4"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     class="space-y-6"
+                     style="display: none;"
+                     x-cloak>
+                    
                     <div>
-                      <h4 className="text-base font-semibold text-slate-200">
-                        Historical Stream: <span className="text-indigo-400 capitalize">{metricSelector}</span>
-                      </h4>
-                      <p className="text-xs text-slate-500">Evaluating active indicators for range {selectedRange}</p>
+                        <h3 class="text-xl font-bold text-slate-100">Customer Roster</h3>
+                        <p class="text-xs text-slate-400">Urus dan pantau operator serta pelanggan organisasi semasa</p>
+                    </div>
+
+                    <div class="bg-slate-900/30 border border-slate-900 rounded-2xl p-6">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+                            <template x-for="user in customerList" :key="user.email">
+                                <div class="bg-slate-950/60 border border-slate-900 hover:border-indigo-500/30 rounded-xl p-4 flex gap-4 transition-all">
+                                    <div class="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center font-bold text-sm text-indigo-400" x-text="user.avatar"></div>
+                                    <div class="space-y-1">
+                                        <h4 class="font-semibold text-xs text-slate-200" x-text="user.name"></h4>
+                                        <p class="text-2xs text-slate-500" x-text="user.email"></p>
+                                        <div class="flex items-center gap-2 pt-2 text-2xs">
+                                            <span class="px-2 py-0.5 bg-slate-900 border border-slate-800 rounded-md text-slate-400" x-text="user.role"></span>
+                                            <span class="text-slate-500 font-mono" x-text="user.joined"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Settings -->
+                <div x-show="activeTab === 'settings'" 
+                     x-transition:enter="transition ease-out duration-300"
+                     x-transition:enter-start="opacity-0 translate-y-4"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     class="space-y-6"
+                     style="display: none;"
+                     x-cloak>
+                    
+                    <div>
+                        <h3 class="text-xl font-bold text-slate-100">Sistem Settings</h3>
+                        <p class="text-xs text-slate-400">Konfigurasi parameter global lejar utama fizikal</p>
+                    </div>
+
+                    <div class="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-6">
+                        <div class="space-y-4">
+                            <h4 class="text-sm font-semibold text-slate-200">Fungsi Platform</h4>
+                            <div class="space-y-3">
+                                <div class="flex justify-between items-center p-4 bg-slate-950/60 border border-slate-900 rounded-xl">
+                                    <div>
+                                        <p class="text-xs font-bold text-slate-200">Simulasikan Aliran Fleksibel Masa Nyata</p>
+                                        <p class="text-2xs text-slate-500">Biarkan nod simulasi melaraskan bilangan kemasukan pengguna</p>
+                                    </div>
+                                    <div @click="toggleSimulation()" :class="simulationActive ? 'bg-indigo-600' : 'bg-slate-800'" class="w-11 h-6 rounded-full flex items-center px-1 cursor-pointer transition-all">
+                                        <div :class="simulationActive ? 'translate-x-5' : 'translate-x-0'" class="w-4 h-4 bg-white rounded-full transition-transform"></div>
+                                    </div>
+                                </div>
+
+                                <div class="flex justify-between items-center p-4 bg-slate-950/60 border border-slate-900 rounded-xl">
+                                    <div>
+                                        <p class="text-xs font-bold text-slate-200">Pelepasan SSL Wajib Global</p>
+                                        <p class="text-2xs text-slate-500">Memerlukan laluan sambungan nod berenkripsi penuh</p>
+                                    </div>
+                                    <div class="w-11 h-6 bg-indigo-600 rounded-full flex items-center px-1 cursor-pointer">
+                                        <div class="w-4 h-4 bg-white rounded-full ml-auto"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Quick Action Modal: Dispatch Funds -->
+    <div x-show="isSendMoneyOpen" 
+         class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4"
+         style="display: none;"
+         x-cloak>
+        <div @click.away="isSendMoneyOpen = false" 
+             class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl relative space-y-4">
+            <button @click="isSendMoneyOpen = false"
+                    class="absolute top-4 right-4 p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+            
+            <div class="space-y-1">
+                <h3 class="text-lg font-bold text-slate-100">Penghantaran Dana Nod</h3>
+                <p class="text-xs text-slate-400">Lancarkan transaksi serta-merta melalui nod lejar Aether</p>
+            </div>
+
+            <form @submit.prevent="handleSendMoneySubmit()" class="space-y-4 pt-2">
+                <div class="space-y-1.5">
+                    <label class="text-3xs font-extrabold uppercase text-slate-500">Pengenal Entiti / Penerima</label>
+                    <input type="text" 
+                           placeholder="Cth. Acme Corp, Jane Miller..." 
+                           x-model="sendForm.recipient"
+                           class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm placeholder-slate-600 focus:outline-none focus:border-indigo-500/50"
+                           required />
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="space-y-1.5">
+                        <label class="text-3xs font-extrabold uppercase text-slate-500">Magnitude ($ USD)</label>
+                        <input type="number" 
+                               placeholder="0.00" 
+                               x-model="sendForm.amount"
+                               class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm placeholder-slate-600 focus:outline-none focus:border-indigo-500/50"
+                               required 
+                               min="0.01" 
+                               step="0.01" />
                     </div>
                     
-                    <div className="flex items-center gap-4 text-xs">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 bg-indigo-500 rounded-full inline-block" />
-                        <span className="text-slate-400">Simulated Pipeline</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 bg-indigo-400/20 rounded-full inline-block border border-indigo-500/30" />
-                        <span className="text-slate-500">Predictive Range</span>
-                      </div>
+                    <div class="space-y-1.5">
+                        <label class="text-3xs font-extrabold uppercase text-slate-500">Kategori Tag</label>
+                        <select x-model="sendForm.category"
+                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500/50">
+                            <option value="Transfer">Transfer</option>
+                            <option value="SaaS Billing">SaaS Billing</option>
+                            <option value="Infrastructure">Infrastructure</option>
+                            <option value="Design Tools">Design Tools</option>
+                        </select>
                     </div>
-                  </div>
-
-                  <div className="relative pt-6 bg-slate-950/60 border border-slate-900 rounded-2xl p-6">
-                    <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} className="w-full h-auto overflow-visible">
-                      <defs>
-                        <linearGradient id="glowGradAnalytics" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#818cf8" stopOpacity="0.4" />
-                          <stop offset="100%" stopColor="#818cf8" stopOpacity="0" />
-                        </linearGradient>
-                      </defs>
-
-                      {/* X and Y grid lines */}
-                      {[0, 1, 2, 3, 4].map((grid, i) => {
-                        const yPos = 30 + (i * (svgHeight - 60) / 4);
-                        return (
-                          <g key={grid}>
-                            <line 
-                              x1="30" 
-                              y1={yPos} 
-                              x2={svgWidth - 30} 
-                              y2={yPos} 
-                              className="stroke-slate-900" 
-                              strokeWidth="1" 
-                            />
-                            {/* Value labels on Y-axis */}
-                            <text x="10" y={yPos + 4} className="fill-slate-600 text-[9px] font-mono text-right">
-                              {metricSelector === 'revenue' 
-                                ? `$${Math.round(maxVal - (i * (maxVal - minVal) / 4)).toLocaleString()}`
-                                : `${(maxVal - (i * (maxVal - minVal) / 4)).toFixed(1)}%`
-                              }
-                            </text>
-                          </g>
-                        );
-                      })}
-
-                      {/* Area & line paths */}
-                      <path d={areaD} fill="url(#glowGradAnalytics)" />
-                      <path d={pathD} fill="none" className="stroke-indigo-400" strokeWidth="3" strokeLinecap="round" />
-
-                      {/* Dynamic vertical grid lines for labels */}
-                      {points.map((p, i) => (
-                        <g key={i}>
-                          <line 
-                            x1={p.x} 
-                            y1="30" 
-                            x2={p.x} 
-                            y2={svgHeight - 30} 
-                            className="stroke-slate-900/50" 
-                            strokeDasharray="4 4" 
-                          />
-                          <text x={p.x} y={svgHeight - 10} textAnchor="middle" className="fill-slate-500 text-[10px] font-mono">
-                            {p.label}
-                          </text>
-                        </g>
-                      ))}
-
-                      {/* Interactive nodes */}
-                      {points.map((p, i) => (
-                        <g 
-                          key={i}
-                          onMouseEnter={() => setHoveredDataPoint(p)}
-                          onMouseLeave={() => setHoveredDataPoint(null)}
-                          className="cursor-pointer group/node"
-                        >
-                          <circle 
-                            cx={p.x} 
-                            cy={p.y} 
-                            r="5" 
-                            className="fill-slate-950 stroke-indigo-400 stroke-2 group-hover/node:r-7 transition-all" 
-                          />
-                          <circle cx={p.x} cy={p.y} r="16" className="fill-transparent stroke-none" />
-                        </g>
-                      ))}
-                    </svg>
-
-                    {/* Tooltip implementation */}
-                    {hoveredDataPoint && (
-                      <div 
-                        className="absolute bg-slate-900/95 border border-indigo-500/30 rounded-2xl p-4 shadow-2xl pointer-events-none"
-                        style={{ 
-                          left: `${(hoveredDataPoint.x / svgWidth) * 88}%`, 
-                          top: `${(hoveredDataPoint.y / svgHeight) * 65}%` 
-                        }}
-                      >
-                        <p className="text-4xs text-slate-500 font-extrabold uppercase tracking-wider">{hoveredDataPoint.label}</p>
-                        <p className="text-sm font-black text-white mt-1">
-                          {metricSelector === 'revenue' ? `$${hoveredDataPoint.val.toLocaleString()}` : `${hoveredDataPoint.val}%`}
-                        </p>
-                        <p className="text-3xs text-emerald-400 flex items-center gap-0.5 mt-1">
-                          <CheckCircle className="w-3 h-3" />
-                          Validated stream
-                        </p>
-                      </div>
-                    )}
-                  </div>
                 </div>
 
-                {/* Auxiliary Analytics Performance Grids */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  
-                  {/* Traffic Sources Breakdowns */}
-                  <div className="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-6">
-                    <div>
-                      <h4 className="text-sm font-semibold text-slate-200">System Integration Streams</h4>
-                      <p className="text-xs text-slate-500">Distribution performance of connected physical protocols</p>
-                    </div>
-
-                    <div className="space-y-4">
-                      {/* Source 1 */}
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-xs">
-                          <span className="font-semibold text-slate-300">Stripe Inbound API</span>
-                          <span className="font-mono text-slate-400">42% ($59,997.00)</span>
-                        </div>
-                        <div className="w-full h-2 bg-slate-950 rounded-full overflow-hidden">
-                          <div className="h-full w-[42%] bg-indigo-500 rounded-full" />
-                        </div>
-                      </div>
-
-                      {/* Source 2 */}
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-xs">
-                          <span className="font-semibold text-slate-300">Internal Ledger Pipeline</span>
-                          <span className="font-mono text-slate-400">35% ($49,997.50)</span>
-                        </div>
-                        <div className="w-full h-2 bg-slate-950 rounded-full overflow-hidden">
-                          <div className="h-full w-[35%] bg-purple-500 rounded-full" />
-                        </div>
-                      </div>
-
-                      {/* Source 3 */}
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-xs">
-                          <span className="font-semibold text-slate-300">Manual Wire Terminals</span>
-                          <span className="font-mono text-slate-400">15% ($21,427.50)</span>
-                        </div>
-                        <div className="w-full h-2 bg-slate-950 rounded-full overflow-hidden">
-                          <div className="h-full w-[15%] bg-pink-500 rounded-full" />
-                        </div>
-                      </div>
-
-                      {/* Source 4 */}
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-xs">
-                          <span className="font-semibold text-slate-300">Crypto Web3 Bridge</span>
-                          <span className="font-mono text-slate-400">8% ($11,428.00)</span>
-                        </div>
-                        <div className="w-full h-2 bg-slate-950 rounded-full overflow-hidden">
-                          <div className="h-full w-[8%] bg-emerald-500 rounded-full" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Operational Health Logs */}
-                  <div className="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-4">
-                    <div>
-                      <h4 className="text-sm font-semibold text-slate-200">Terminal Operational Logs</h4>
-                      <p className="text-xs text-slate-500">System health logs reported by active worker units</p>
-                    </div>
-
-                    <div className="space-y-3.5 max-h-[220px] overflow-y-auto pr-1">
-                      <div className="flex gap-3 text-xs">
-                        <span className="text-emerald-400 font-mono">[OKAY]</span>
-                        <div>
-                          <p className="text-slate-200">Cloudfront edge replication complete</p>
-                          <span className="text-3xs text-slate-500">Just now</span>
-                        </div>
-                      </div>
-                      <div className="flex gap-3 text-xs">
-                        <span className="text-emerald-400 font-mono">[OKAY]</span>
-                        <div>
-                          <p className="text-slate-200">Multi-region DB cluster heartbeat received</p>
-                          <span className="text-3xs text-slate-500">2 minutes ago</span>
-                        </div>
-                      </div>
-                      <div className="flex gap-3 text-xs">
-                        <span className="text-indigo-400 font-mono">[INFO]</span>
-                        <div>
-                          <p className="text-slate-200">Routine system audit triggered automatically</p>
-                          <span className="text-3xs text-slate-500">12 minutes ago</span>
-                        </div>
-                      </div>
-                      <div className="flex gap-3 text-xs">
-                        <span className="text-amber-400 font-mono">[WARN]</span>
-                        <div>
-                          <p className="text-slate-200">API connection request limit reached at node HKG-4</p>
-                          <span className="text-3xs text-slate-500">1 hour ago</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* System Core Diagnostics */}
-                  <div className="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-4 flex flex-col justify-between">
-                    <div>
-                      <h4 className="text-sm font-semibold text-slate-200">Aether System Engine</h4>
-                      <p className="text-xs text-slate-500">Operational benchmarks of sandbox telemetry execution</p>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="bg-slate-950 p-3 rounded-xl border border-slate-900 text-center">
-                        <p className="text-2xs text-slate-500 uppercase font-bold">API Performance</p>
-                        <p className="text-lg font-bold text-slate-200 mt-1 font-mono">99.98%</p>
-                      </div>
-                      <div className="bg-slate-950 p-3 rounded-xl border border-slate-900 text-center">
-                        <p className="text-2xs text-slate-500 uppercase font-bold">Cold Boot</p>
-                        <p className="text-lg font-bold text-slate-200 mt-1 font-mono">240ms</p>
-                      </div>
-                      <div className="bg-slate-950 p-3 rounded-xl border border-slate-900 text-center">
-                        <p className="text-2xs text-slate-500 uppercase font-bold">DB Operations</p>
-                        <p className="text-lg font-bold text-slate-200 mt-1 font-mono">2.4m/s</p>
-                      </div>
-                      <div className="bg-slate-950 p-3 rounded-xl border border-slate-900 text-center">
-                        <p className="text-2xs text-slate-500 uppercase font-bold">Encryption</p>
-                        <p className="text-lg font-bold text-slate-200 mt-1 font-mono">AES-256</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'customers' && (
-              <div className="space-y-6 animate-fade-in">
-                <div className="flex justify-between items-center flex-wrap gap-4">
-                  <div>
-                    <h3 className="text-xl font-bold text-slate-100">Customer Roster</h3>
-                    <p className="text-xs text-slate-400">View and manage workspace agents, customers, and physical clients</p>
-                  </div>
-                </div>
-
-                <div className="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-                    {[
-                      { name: 'Olivia Vance', email: 'olivia@acme.co', role: 'Billing Admin', avatar: 'OV', joined: '10 mins ago', status: 'Active' },
-                      { name: 'Marcus Sterling', email: 'marcus@cloudhq.net', role: 'Security Ops', avatar: 'MS', joined: 'Yesterday', status: 'Active' },
-                      { name: 'Gabriel Mercer', email: 'g.mercer@aether.ai', role: 'Workspace Director', avatar: 'GM', joined: '3 months ago', status: 'Active' },
-                      { name: 'Sarah Jenkins', email: 'sarah.j@growthops.com', role: 'Campaign Manager', avatar: 'SJ', joined: '1 week ago', status: 'Active' },
-                      { name: 'David Kim', email: 'david.kim@stripe.com', role: 'Integration Partner', avatar: 'DK', joined: '2 weeks ago', status: 'Active' },
-                      { name: 'Sophia Chen', email: 'sophia@designguild.io', role: 'Lead Consultant', avatar: 'SC', joined: '1 month ago', status: 'Active' }
-                    ].map((user, i) => (
-                      <div key={i} className="bg-slate-950/60 border border-slate-900 hover:border-indigo-500/30 rounded-xl p-4 flex gap-4 transition-all">
-                        <div className="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center font-bold text-sm text-indigo-400">
-                          {user.avatar}
-                        </div>
-                        <div className="space-y-1">
-                          <h4 className="font-semibold text-xs text-slate-200">{user.name}</h4>
-                          <p className="text-2xs text-slate-500">{user.email}</p>
-                          <div className="flex items-center gap-2 pt-2 text-2xs">
-                            <span className="px-2 py-0.5 bg-slate-900 border border-slate-800 rounded-md text-slate-400">{user.role}</span>
-                            <span className="text-slate-500 font-mono">{user.joined}</span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'settings' && (
-              <div className="space-y-6 animate-fade-in">
-                <div>
-                  <h3 className="text-xl font-bold text-slate-100">Global Settings</h3>
-                  <p className="text-xs text-slate-400">Control system behaviors and secure physical nodes</p>
-                </div>
-
-                <div className="bg-slate-900/30 border border-slate-900 rounded-2xl p-6 space-y-6">
-                  <div className="space-y-4">
-                    <h4 className="text-sm font-semibold text-slate-200">Platform Features</h4>
-                    <div className="space-y-3">
-                      <div className="flex justify-between items-center p-4 bg-slate-950/60 border border-slate-900 rounded-xl">
-                        <div>
-                          <p className="text-xs font-bold text-slate-200">Simulate Realtime Fluctuation</p>
-                          <p className="text-2xs text-slate-500">Let simulation thread occasionally toggle user presence data</p>
-                        </div>
-                        <div className="w-11 h-6 bg-indigo-600 rounded-full flex items-center px-1 cursor-pointer">
-                          <div className="w-4 h-4 bg-white rounded-full ml-auto" />
-                        </div>
-                      </div>
-
-                      <div className="flex justify-between items-center p-4 bg-slate-950/60 border border-slate-900 rounded-xl">
-                        <div>
-                          <p className="text-xs font-bold text-slate-200">Force Global SSL Enforcement</p>
-                          <p className="text-2xs text-slate-500">Require automated proxy checks on all connection routes</p>
-                        </div>
-                        <div className="w-11 h-6 bg-indigo-600 rounded-full flex items-center px-1 cursor-pointer">
-                          <div className="w-4 h-4 bg-white rounded-full ml-auto" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </main>
-      </div>
-
-      {}
-      {/* Quick Action Modal: Dispatch Funds */}
-      {isSendMoneyOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl relative space-y-4 animate-scale-up">
-            <button 
-              onClick={() => setIsSendMoneyOpen(false)}
-              className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-all"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            
-            <div className="space-y-1">
-              <h3 className="text-lg font-bold text-slate-100">Dispatch Funds Wire</h3>
-              <p className="text-xs text-slate-400">Initiate secure transaction through active Aether nodes</p>
-            </div>
-
-            <form onSubmit={handleSendMoney} className="space-y-4 pt-2">
-              <div className="space-y-1.5">
-                <label className="text-3xs font-extrabold uppercase text-slate-500">Recipient Identifier / Entity</label>
-                <input 
-                  type="text" 
-                  placeholder="e.g. Acme Corp, Jane Miller..." 
-                  value={sendForm.recipient}
-                  onChange={(e) => setSendForm({ ...sendForm, recipient: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm placeholder-slate-600 focus:outline-none focus:border-indigo-500/50"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-3xs font-extrabold uppercase text-slate-500">Magnitude ($ USD)</label>
-                  <input 
-                    type="number" 
-                    placeholder="0.00" 
-                    value={sendForm.amount}
-                    onChange={(e) => setSendForm({ ...sendForm, amount: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm placeholder-slate-600 focus:outline-none focus:border-indigo-500/50"
-                    required
-                    min="0.01"
-                    step="0.01"
-                  />
-                </div>
-                
-                <div className="space-y-1.5">
-                  <label className="text-3xs font-extrabold uppercase text-slate-500">Category Tag</label>
-                  <select 
-                    value={sendForm.category}
-                    onChange={(e) => setSendForm({ ...sendForm, category: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500/50"
-                  >
-                    <option value="Transfer">Transfer</option>
-                    <option value="SaaS Billing">SaaS Billing</option>
-                    <option value="Infrastructure">Infrastructure</option>
-                    <option value="Design Tools">Design Tools</option>
-                  </select>
-                </div>
-              </div>
-
-              <button 
-                type="submit"
-                className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm rounded-xl transition-all mt-4 shadow-lg shadow-indigo-500/15"
-              >
-                Execute Transaction
-              </button>
+                <button type="submit"
+                        class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm rounded-xl transition-all mt-4 shadow-lg shadow-indigo-500/15">
+                    Hantar Dana Sekarang
+                </button>
             </form>
-          </div>
         </div>
-      )}
-
-      {/* Quick Action Modal: Invite Workspace Agent */}
-      {isInviteOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl relative space-y-4 animate-scale-up">
-            <button 
-              onClick={() => setIsInviteOpen(false)}
-              className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-all"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            
-            <div className="space-y-1">
-              <h3 className="text-lg font-bold text-slate-100">Invite Workspace Operator</h3>
-              <p className="text-xs text-slate-400">Add secure credentials to this Aether dashboard instance</p>
-            </div>
-
-            <form onSubmit={handleInvite} className="space-y-4 pt-2">
-              <div className="space-y-1.5">
-                <label className="text-3xs font-extrabold uppercase text-slate-500">Operator Email Address</label>
-                <input 
-                  type="email" 
-                  placeholder="name@company.com" 
-                  value={inviteForm.email}
-                  onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm placeholder-slate-600 focus:outline-none focus:border-indigo-500/50"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-3xs font-extrabold uppercase text-slate-500">Security Clearance Level</label>
-                <select 
-                  value={inviteForm.role}
-                  onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500/50"
-                >
-                  <option value="Collaborator">Collaborator</option>
-                  <option value="Billing Admin">Billing Admin</option>
-                  <option value="Security Ops">Security Ops</option>
-                  <option value="Full Workspace Administrator">Full Workspace Administrator</option>
-                </select>
-              </div>
-
-              <button 
-                type="submit"
-                className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm rounded-xl transition-all mt-4 shadow-lg shadow-indigo-500/15"
-              >
-                Send Workspace Invitation
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
-  );
-}
+
+    <!-- Quick Action Modal: Invite Workspace Agent -->
+    <div x-show="isInviteOpen" 
+         class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4"
+         style="display: none;"
+         x-cloak>
+        <div @click.away="isInviteOpen = false" 
+             class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl relative space-y-4">
+            <button @click="isInviteOpen = false"
+                    class="absolute top-4 right-4 p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+            
+            <div class="space-y-1">
+                <h3 class="text-lg font-bold text-slate-100">Jemput Operator Workspace</h3>
+                <p class="text-xs text-slate-400">Tambahkan akaun bertauliah ke portal keselamatan Aether</p>
+            </div>
+
+            <form @submit.prevent="handleInviteSubmit()" class="space-y-4 pt-2">
+                <div class="space-y-1.5">
+                    <label class="text-3xs font-extrabold uppercase text-slate-500">Alamat E-mel Operator</label>
+                    <input type="email" 
+                           placeholder="name@company.com" 
+                           x-model="inviteForm.email"
+                           class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm placeholder-slate-600 focus:outline-none focus:border-indigo-500/50"
+                           required />
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="text-3xs font-extrabold uppercase text-slate-500">Tahap Pelepasan Keselamatan</label>
+                    <select x-model="inviteForm.role"
+                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500/50">
+                        <option value="Collaborator">Collaborator</option>
+                        <option value="Billing Admin">Billing Admin</option>
+                        <option value="Security Ops">Security Ops</option>
+                        <option value="Full Workspace Administrator">Full Workspace Administrator</option>
+                    </select>
+                </div>
+
+                <button type="submit"
+                        class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm rounded-xl transition-all mt-4 shadow-lg shadow-indigo-500/15">
+                    Hantar Jemputan Operator
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Alpine.js Application Logic -->
+    <script>
+        function dashboardApp() {
+            return {
+                // States
+                activeTab: 'overview',
+                liveUsers: 1424,
+                selectedRange: '7D',
+                metricSelector: 'revenue',
+                searchQuery: '',
+                isNotificationOpen: false,
+                isSendMoneyOpen: false,
+                isInviteOpen: false,
+                simulationActive: true,
+                toast: null,
+                hoveredDataPoint: null,
+
+                sendForm: {
+                    recipient: '',
+                    amount: '',
+                    category: 'Transfer'
+                },
+
+                inviteForm: {
+                    email: '',
+                    role: 'Collaborator'
+                },
+
+                // Simulated Static Data
+                mockAnalyticsData: {
+                    revenue: {
+                        '7D': [4200, 5100, 4800, 6200, 5800, 7100, 8400],
+                        '30D': [12000, 15000, 14200, 18400, 16900, 21000, 24500, 22000, 26000, 29000, 31200, 34500],
+                        '12M': [140000, 155000, 168000, 185000, 172000, 198000, 215000, 240000, 265000, 298000, 310000, 345000]
+                    },
+                    conversion: {
+                        '7D': [2.1, 2.4, 2.2, 2.8, 2.7, 3.1, 3.4],
+                        '30D': [2.3, 2.5, 2.4, 2.6, 2.8, 2.7, 3.0, 3.1, 3.2, 3.4, 3.3, 3.6],
+                        '12M': [1.9, 2.1, 2.2, 2.4, 2.3, 2.6, 2.7, 2.9, 3.0, 3.2, 3.4, 3.5]
+                    }
+                },
+
+                mockAnalyticsLabels: {
+                    '7D': ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu', 'Ahad'],
+                    '30D': ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12'],
+                    '12M': ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis']
+                },
+
+                notifications: [
+                    { id: 1, text: 'Beban sistem nominal. DB multi-wilayah diselaraskan.', time: '2m lalu', unread: true },
+                    { id: 2, text: 'Deposit bernilai tinggi diterima ($12,450.00)', time: '3j lalu', unread: true },
+                    { id: 3, text: 'Slot operator baru ditambah oleh Workspace Admin', time: '1h lalu', unread: false }
+                ],
+
+                transactions: [
+                    { id: 'TX-9021', name: 'Langganan Acme Corp', category: 'SaaS Billing', date: 'Baru tadi', amount: -1200.00, status: 'Completed' },
+                    { id: 'TX-9020', name: 'Olivia Vance', category: 'Transfer', date: '10 mnt lalu', amount: 4850.00, status: 'Completed' },
+                    { id: 'TX-9019', name: 'AWS Cloud Hosting', category: 'Infrastructure', date: '1 jam lalu', amount: -640.25, status: 'Completed' },
+                    { id: 'TX-9018', name: 'Bayaran Keluar Stripe', category: 'Transfer', date: '3 jam lalu', amount: 12450.00, status: 'Completed' },
+                    { id: 'TX-9017', name: 'Figma Pro Team', category: 'Design Tools', date: 'Semalam', amount: -150.00, status: 'Completed' },
+                    { id: 'TX-9016', name: 'Marcus Sterling', category: 'Transfer', date: 'Semalam', amount: 1800.00, status: 'Completed' },
+                ],
+
+                customerList: [
+                    { name: 'Olivia Vance', email: 'olivia@acme.co', role: 'Billing Admin', avatar: 'OV', joined: '10 mnt lalu' },
+                    { name: 'Marcus Sterling', email: 'marcus@cloudhq.net', role: 'Security Ops', avatar: 'MS', joined: 'Semalam' },
+                    { name: 'Gabriel Mercer', email: 'g.mercer@aether.ai', role: 'Workspace Director', avatar: 'GM', joined: '3 bulan lalu' },
+                    { name: 'Sarah Jenkins', email: 'sarah.j@growthops.com', role: 'Campaign Manager', avatar: 'SJ', joined: '1 minggu lalu' },
+                    { name: 'David Kim', email: 'david.kim@stripe.com', role: 'Integration Partner', avatar: 'DK', joined: '2 minggu lalu' },
+                    { name: 'Sophia Chen', email: 'sophia@designguild.io', role: 'Lead Consultant', avatar: 'SC', joined: '1 bulan lalu' }
+                ],
+
+                // Initialization
+                initApp() {
+                    // Real-time simulated user fluctuation
+                    setInterval(() => {
+                        if (this.simulationActive) {
+                            const delta = Math.floor(Math.random() * 11) - 5; // -5 to +5
+                            this.liveUsers = Math.max(1200, this.liveUsers + delta);
+                        }
+                    }, 4000);
+                },
+
+                // Trigger Toast Notifications
+                triggerToast(message, type = 'success') {
+                    this.toast = { message, type };
+                    setTimeout(() => {
+                        this.toast = null;
+                    }, 4000);
+                },
+
+                // Toggle real-time active user simulation
+                toggleSimulation() {
+                    this.simulationActive = !this.simulationActive;
+                    this.triggerToast(this.simulationActive ? 'Simulasi masa nyata diaktifkan' : 'Simulasi masa nyata dijeda');
+                },
+
+                // Filtered Transactions getter
+                get filteredTransactions() {
+                    if (this.searchQuery.trim() === '') {
+                        return this.transactions;
+                    }
+                    return this.transactions.filter(tx => 
+                        tx.name.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
+                        tx.category.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
+                        tx.id.toLowerCase().includes(this.searchQuery.toLowerCase())
+                    );
+                },
+
+                // Active calculated values for Custom SVG Chart
+                get currentChartData() {
+                    return this.mockAnalyticsData[this.metricSelector][this.selectedRange];
+                },
+
+                get chartPoints() {
+                    const data = this.currentChartData;
+                    const labels = this.mockAnalyticsLabels[this.selectedRange];
+                    const maxVal = Math.max(...data) * 1.1;
+                    const minVal = Math.min(...data) * 0.9;
+                    const svgWidth = 800;
+                    const svgHeight = 250;
+
+                    return data.map((val, i) => {
+                        const x = (i / (data.length - 1)) * (svgWidth - 60) + 30;
+                        const y = svgHeight - ((val - minVal) / (maxVal - minVal)) * (svgHeight - 60) - 30;
+                        return { x, y, val, label: labels[i] };
+                    });
+                },
+
+                get pathD() {
+                    const pts = this.chartPoints;
+                    if (pts.length === 0) return '';
+                    return `M ${pts[0].x} ${pts[0].y} ` + pts.slice(1).map(p => `L ${p.x} ${p.y}`).join(' ');
+                },
+
+                get areaD() {
+                    const pts = this.chartPoints;
+                    if (pts.length === 0) return '';
+                    return `${this.pathD} L ${pts[pts.length - 1].x} 220 L ${pts[0].x} 220 Z`;
+                },
+
+                getYAxisLabel(index) {
+                    const data = this.currentChartData;
+                    const maxVal = Math.max(...data) * 1.1;
+                    const minVal = Math.min(...data) * 0.9;
+                    const val = maxVal - (index * (maxVal - minVal) / 4);
+                    
+                    if (this.metricSelector === 'revenue') {
+                        return `$${Math.round(val).toLocaleString()}`;
+                    } else {
+                        return `${val.toFixed(1)}%`;
+                    }
+                },
+
+                // Actions
+                markAllNotificationsRead() {
+                    this.notifications.forEach(n => n.unread = false);
+                    this.triggerToast('Semua notifikasi ditandakan sebagai dibaca.');
+                },
+
+                handleSendMoneySubmit() {
+                    const newTx = {
+                        id: `TX-${Math.floor(Math.random() * 9000) + 1000}`,
+                        name: this.sendForm.recipient,
+                        category: this.sendForm.category,
+                        date: 'Baru tadi',
+                        amount: -parseFloat(this.sendForm.amount),
+                        status: 'Completed'
+                    };
+
+                    this.transactions.unshift(newTx);
+                    this.isSendMoneyOpen = false;
+                    
+                    this.triggerToast(`Berjaya menghantar $${parseFloat(this.sendForm.amount).toLocaleString()} kepada ${this.sendForm.recipient}!`);
+                    
+                    // Reset Form
+                    this.sendForm = { recipient: '', amount: '', category: 'Transfer' };
+                },
+
+                handleInviteSubmit() {
+                    this.isInviteOpen = false;
+                    this.triggerToast(`Jemputan operator telah berjaya dihantar ke e-mel: ${this.inviteForm.email}`);
+                    this.inviteForm = { email: '', role: 'Collaborator' };
+                },
+
+                // Premium PDF Export
+                handleSavePDF() {
+                    if (typeof window.html2pdf === 'undefined') {
+                        this.triggerToast('Pustaka PDF sedang disediakan. Sila buka cetakan sistem...', 'info');
+                        window.print();
+                        return;
+                    }
+
+                    this.triggerToast('Menyusun laporan resolusi tinggi... Sila tunggu sebentar.', 'success');
+
+                    const element = document.getElementById('dashboard-content');
+                    
+                    const opt = {
+                        margin:       [0.3, 0.3, 0.3, 0.3],
+                        filename:     `Aether_Analytical_Report_${this.selectedRange}_${new Date().toISOString().split('T')[0]}.pdf`,
+                        image:        { type: 'jpeg', quality: 0.98 },
+                        html2canvas:  { 
+                            scale: 2, 
+                            useCORS: true, 
+                            backgroundColor: '#020617',
+                            logging: false 
+                        },
+                        jsPDF:        { unit: 'in', format: 'letter', orientation: 'landscape' }
+                    };
+
+                    window.html2pdf()
+                        .from(element)
+                        .set(opt)
+                        .save()
+                        .then(() => {
+                            this.triggerToast('Laporan PDF berjaya dimuat turun!');
+                        })
+                        .catch((err) => {
+                            console.error(err);
+                            this.triggerToast('Gagal menjana PDF. Membuka mod cetakan manual...', 'error');
+                            window.print();
+                        });
+                }
+            };
+        }
+    </script>
+</body>
+</html>
